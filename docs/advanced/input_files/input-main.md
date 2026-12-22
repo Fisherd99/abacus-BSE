@@ -5377,7 +5377,7 @@
 - **Availability**: *[`basis_type`](#basis_type) in [pw, lcao]*
 - **Description**: Enables a homogeneous electric field in a periodic insulating solid using the Berry-phase finite-field Hamiltonian.
 
-  > Note: This is distinct from efield_flag, which adds a saw-like slab potential.
+  > Note: This is distinct from efield_flag, which adds a saw-like slab potential. cal_stress is supported only when finite_field_amp is zero; nonzero-field stress is not implemented.
 - **Default**: False
 
 ### finite_field_dir
@@ -5433,5 +5433,12 @@
 - **Availability**: *[`basis_type`](#basis_type) in [pw, lcao] and [`finite_field`](#finite_field)==true and [`basis_type`](#basis_type)==lcao and [`finite_field_lcao_overlap`](#finite_field_lcao_overlap)==rayleigh_expansion*
 - **Description**: Maximum plane-wave angular momentum L retained by the rayleigh_expansion backend. Converge this parameter for the chosen k-point string spacing and orbital cutoff.
 - **Default**: 6
+
+### finite_field_lcao_link_dir
+
+- **Type**: String
+- **Availability**: *[`basis_type`](#basis_type) in [pw, lcao] and [`finite_field`](#finite_field)==true and [`basis_type`](#basis_type)==lcao*
+- **Description**: Directory used to persist and reuse LCAO generalized-overlap AO links and their force derivatives across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.
+- **Default**: ""
 
 [back to top](#full-list-of-input-keywords)

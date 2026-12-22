@@ -208,10 +208,10 @@ void ESolver_KS_PW<T, Device>::setup_finite_field(const UnitCell& ucell)
     {
         return;
     }
-    if (this->inp_->cal_stress)
+    if (this->inp_->cal_stress && this->inp_->finite_field_amp != 0.0)
     {
         ModuleBase::WARNING_QUIT("ESolver_KS_PW::setup_finite_field",
-                                 "finite_field PW supports fixed-cell SCF and atomic forces, but not stress");
+                                 "finite_field PW supports fixed-cell SCF and atomic forces; stress is supported only at zero field amplitude");
     }
     if (!std::is_same<T, std::complex<double>>::value
         || !std::is_same<Device, base_device::DEVICE_CPU>::value)

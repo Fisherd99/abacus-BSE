@@ -13,6 +13,7 @@ if(ENABLE_LCAO)
         hamilt_lcao.cpp
         hamilt_lcao_factory.cpp
         finite_field_lcao.cpp
+        finite_field_lcao_link_io.cpp
         module_finite_field/fr_overlap.cpp
         module_finite_field/first_order_overlap_integrator.cpp
         module_operator_lcao/operator_lcao.cpp

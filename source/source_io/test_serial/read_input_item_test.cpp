@@ -1542,6 +1542,14 @@ TEST_F(InputTest, Item_test2)
         EXPECT_THAT(output, testing::HasSubstr("finite_field_lcao_lmax"));
         param.input.finite_field_lcao_lmax = 6;
     }
+    { // finite_field_lcao_link_dir
+        auto it = find_label("finite_field_lcao_link_dir", readinput.input_lists);
+        ASSERT_NE(it, readinput.input_lists.end());
+        EXPECT_EQ(param.input.finite_field_lcao_link_dir, "");
+        it->second.str_values = {"../ao-links"};
+        it->second.read_value(it->second, param);
+        EXPECT_EQ(param.input.finite_field_lcao_link_dir, "../ao-links");
+    }
     { // vdw_s6
         auto it = find_label("vdw_s6", readinput.input_lists);
         param.input.vdw_s6 = "default";

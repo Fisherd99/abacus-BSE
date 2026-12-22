@@ -115,7 +115,7 @@ void ReadInput::item_model()
         item.type = "Boolean";
         item.description = R"(Enables a homogeneous electric field in a periodic insulating solid using the Berry-phase finite-field Hamiltonian.
 
-[NOTE] This is distinct from efield_flag, which adds a saw-like slab potential.)";
+[NOTE] This is distinct from efield_flag, which adds a saw-like slab potential. cal_stress is supported only when finite_field_amp is zero; nonzero-field stress is not implemented.)";
         item.default_value = "False";
         item.unit = "";
         item.set_availability("basis_type in [pw, lcao]");
@@ -244,6 +244,18 @@ void ReadInput::item_model()
                     "finite_field_lcao_lmax must be non-negative");
             }
         };
+        this->add_item(item);
+    }
+    {
+        Input_Item item("finite_field_lcao_link_dir");
+        item.annotation = "LCAO AO-link cache directory";
+        item.category = "Periodic finite electric field";
+        item.type = "String";
+        item.description = R"(Directory used to persist and reuse LCAO generalized-overlap AO links and their force derivatives across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.)";
+        item.default_value = "";
+        item.unit = "";
+        item.set_availability("basis_type in [pw, lcao] and finite_field==true and basis_type==lcao");
+        read_sync_string(input.finite_field_lcao_link_dir);
         this->add_item(item);
     }
 

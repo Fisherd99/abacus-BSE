@@ -568,6 +568,7 @@ struct Input_para
     std::string finite_field_branch_io = "none"; ///< polarization branch-state I/O mode
     std::string finite_field_lcao_overlap = "rayleigh_expansion"; ///< LCAO link derivative backend
     int finite_field_lcao_lmax = 6; ///< Rayleigh cutoff for rayleigh_expansion
+    std::string finite_field_lcao_link_dir = ""; ///< LCAO AO-link cache directory
 
     // ==========================================================
     //  gatefield (compensating charge)

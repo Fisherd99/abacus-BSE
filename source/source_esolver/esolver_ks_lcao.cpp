@@ -289,10 +289,10 @@ void ESolver_KS_LCAO<TK, TR>::setup_finite_field(const UnitCell& ucell)
         ModuleBase::WARNING_QUIT("ESolver_KS_LCAO::setup_finite_field",
                                  "finite_field LCAO requires the complex multi-k CPU path");
     }
-    if (input.calculation != "scf" || input.cal_stress)
+    if (input.calculation != "scf" || (input.cal_stress && input.finite_field_amp != 0.0))
     {
         ModuleBase::WARNING_QUIT("ESolver_KS_LCAO::setup_finite_field",
-                                 "finite_field LCAO supports fixed-cell SCF and atomic forces, but not stress");
+                                 "finite_field LCAO supports fixed-cell SCF and atomic forces; stress is supported only at zero field amplitude");
     }
     if (input.esolver_type != "ksdft" || input.nspin != 1
         || input.noncolin || input.lspinorb || input.smearing_method != "fixed")
@@ -351,6 +351,7 @@ void ESolver_KS_LCAO<TK, TR>::setup_finite_field(const UnitCell& ucell)
     config.calculate_forces = input.cal_force && input.finite_field_amp != 0.0;
     config.overlap_backend = input.finite_field_lcao_overlap;
     config.rayleigh_lmax = input.finite_field_lcao_lmax;
+    config.link_directory = input.finite_field_lcao_link_dir;
 
     try
     {

@@ -40,6 +40,7 @@ struct FiniteFieldLCAOConfig
     bool calculate_forces = false;
     std::string overlap_backend = "rayleigh_expansion";
     int rayleigh_lmax = 6;
+    std::string link_directory;
 };
 
 struct FiniteFieldLCAODirectionRole
