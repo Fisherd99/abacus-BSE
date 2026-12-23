@@ -157,25 +157,6 @@ void ReadInput::item_model()
         this->add_item(item);
     }
     {
-        Input_Item item("finite_field_nberrycyc");
-        item.annotation = "periodic finite-field wavefunction cycles";
-        item.category = "Periodic finite electric field";
-        item.type = "Integer";
-        item.description = "Number of frozen finite-field Hamiltonian wavefunction cycles per outer charge-density iteration, corresponding to Quantum ESPRESSO nberrycyc.";
-        item.default_value = "1";
-        item.unit = "";
-        item.set_availability("basis_type in [pw, lcao] and finite_field==true");
-        read_sync_int(input.finite_field_nberrycyc);
-        item.check_value = [](const Input_Item& item, const Parameter& para) {
-            if (para.input.finite_field
-                && para.input.finite_field_nberrycyc < 1)
-            {
-                ModuleBase::WARNING_QUIT("ReadInput", "finite_field_nberrycyc must be positive");
-            }
-        };
-        this->add_item(item);
-    }
-    {
         Input_Item item("finite_field_branch_io");
         item.annotation = "periodic finite-field polarization branch-state I/O";
         item.category = "Periodic finite electric field";
@@ -251,11 +232,21 @@ void ReadInput::item_model()
         item.annotation = "LCAO AO-link cache directory";
         item.category = "Periodic finite electric field";
         item.type = "String";
-        item.description = R"(Directory used to persist and reuse LCAO generalized-overlap AO links and their force derivatives across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.)";
-        item.default_value = "";
+        item.description = R"(Directory used to persist and reuse LCAO generalized-overlap AO links across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.)";
+        item.default_value = "\"\"";
         item.unit = "";
         item.set_availability("basis_type in [pw, lcao] and finite_field==true and basis_type==lcao");
-        read_sync_string(input.finite_field_lcao_link_dir);
+        item.read_value = [](const Input_Item& item, Parameter& para) {
+            if (item.get_size() == 0)
+            {
+                para.input.finite_field_lcao_link_dir = "";
+            }
+            else
+            {
+                para.input.finite_field_lcao_link_dir = strvalue;
+            }
+        };
+        sync_string(input.finite_field_lcao_link_dir);
         this->add_item(item);
     }
 

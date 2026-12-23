@@ -41,8 +41,9 @@ class DirectionState
                  FiniteFieldOperatorPW& finite_field_operator,
                  const bool append)
     {
-        // Freeze the occupied manifold used by this Berry cycle. Every
-        // lattice-direction term must see the same input wavefunctions.
+        // Freeze the occupied manifold used by this finite-field Hamiltonian
+        // evaluation. Every lattice-direction term must see the same input
+        // wavefunctions.
         std::vector<FiniteFieldPreparedKPoint> prepared;
         prepare_finite_field_pw_data_from_abacus(this->strings,
                                                  this->basis,
@@ -303,7 +304,7 @@ void FiniteFieldPWController::configure(
     std::ostream& log)
 {
     if (config.cartesian_axis < 1 || config.cartesian_axis > 3
-        || config.berry_cycles < 1 || config.occupied_bands < 1)
+        || config.occupied_bands < 1)
     {
         throw std::invalid_argument("finite-field controller configuration is invalid");
     }
@@ -396,7 +397,6 @@ void FiniteFieldPWController::configure(
         << "xyz"[config.cartesian_axis - 1]
         << " direction=" << config.cartesian_axis
         << " amplitude=" << config.amplitude << " Ry a.u."
-        << " nberrycyc=" << config.berry_cycles
         << " branch_io=" << config.branch_io
         << " occupied_bands=" << config.occupied_bands
         << " lattice_projections="
@@ -529,11 +529,6 @@ double FiniteFieldPWController::evaluate(
         << " E_finite_field=" << electric_enthalpy
         << " Ry" << std::setprecision(6) << std::endl;
     return electric_enthalpy;
-}
-
-int FiniteFieldPWController::berry_cycles() const
-{
-    return this->impl->config.berry_cycles;
 }
 
 } // namespace hamilt

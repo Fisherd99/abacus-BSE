@@ -39,7 +39,8 @@ def write_fake_log(case: Path, polarization: list[float], forces: list[list[floa
     lines.extend(
         f"C {force[0]:.16g} {force[1]:.16g} {force[2]:.16g}" for force in forces
     )
-    lines.append("total 1.0")
+    lines.append("total 2.5 1 2.5 100.00")
+    lines.append("total 128.0")
     (out / "running_scf.log").write_text("\n".join(lines) + "\n")
 
 
@@ -51,6 +52,22 @@ class FiniteFieldResponseTest(unittest.TestCase):
         self.assertEqual(
             prepare.set_keyword("out_chg -1\n", "out_chg", "0 3"), "out_chg 0 3\n"
         )
+
+    def test_write_case_strips_legacy_berry_cycles(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            template = root / "template"
+            template.mkdir()
+            (template / "INPUT").write_text(
+                "INPUT_PARAMETERS\nfinite_field_nberrycyc 2\nfinite_field_amp 0.0\n"
+            )
+            (template / "STRU").write_text("")
+            (template / "KPT").write_text("")
+            case = root / "zero"
+            prepare.write_case(template, case, "p-zero", 1, 0.0, True, False, False)
+            text = (case / "INPUT").read_text()
+            self.assertNotIn("finite_field_nberrycyc", text)
+            self.assertEqual(prepare.get_keyword(text, "finite_field_amp"), "0")
 
     def test_build_cases_supports_three_schemes(self):
         central = prepare.build_cases("central", 0.5, {"bec"}, True, True)
@@ -185,6 +202,7 @@ class FiniteFieldResponseTest(unittest.TestCase):
             self.assertAlmostEqual(
                 report["born_effective_charges_grouped_order"][0][0][0], expected_bec
             )
+            self.assertAlmostEqual(report["total_wall_seconds"], 4 * 2.5)
 
     def test_atom_map(self):
         self.assertEqual(analyze.apply_atom_map(["a", "b", "c"], [2, 0, 1]), ["b", "c", "a"])

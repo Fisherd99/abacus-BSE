@@ -34,7 +34,6 @@ struct FiniteFieldPWConfig
 {
     int cartesian_axis = 0;
     double amplitude = 0.0;
-    int berry_cycles = 1;
     std::array<int, 3> mesh{{0, 0, 0}};
     int occupied_bands = 0;
     double cell_volume_bohr3 = 0.0;
@@ -72,8 +71,6 @@ class FiniteFieldPWController
     void prepare_cycle(const Wavefunctions& wavefunctions);
 
     double evaluate(const Wavefunctions& wavefunctions, std::ostream& log);
-
-    int berry_cycles() const;
 
   private:
     struct Impl;

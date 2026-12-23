@@ -2,27 +2,21 @@
 
 #include "source_lcao/finite_field_lcao.h"
 
-TEST(FiniteFieldLCAODirectionRole, ReportsTransversePolarization)
+TEST(FiniteFieldLCAODirectionRole, IgnoresTransverseDirection)
 {
     const hamilt::FiniteFieldLCAODirectionRole role
-        = hamilt::finite_field_lcao_direction_role(0.0, true);
+        = hamilt::finite_field_lcao_direction_role(0.0);
 
-    EXPECT_TRUE(role.report_polarization);
     EXPECT_FALSE(role.couple_field);
-    EXPECT_FALSE(role.calculate_force_derivatives);
 }
 
-TEST(FiniteFieldLCAODirectionRole, ActivatesFieldAndForceTogether)
+TEST(FiniteFieldLCAODirectionRole, CouplesFieldAlongProjection)
 {
-    const hamilt::FiniteFieldLCAODirectionRole force_role
-        = hamilt::finite_field_lcao_direction_role(-0.25, true);
-    EXPECT_TRUE(force_role.report_polarization);
-    EXPECT_TRUE(force_role.couple_field);
-    EXPECT_TRUE(force_role.calculate_force_derivatives);
+    const hamilt::FiniteFieldLCAODirectionRole negative
+        = hamilt::finite_field_lcao_direction_role(-0.25);
+    EXPECT_TRUE(negative.couple_field);
 
-    const hamilt::FiniteFieldLCAODirectionRole energy_role
-        = hamilt::finite_field_lcao_direction_role(0.25, false);
-    EXPECT_TRUE(energy_role.report_polarization);
-    EXPECT_TRUE(energy_role.couple_field);
-    EXPECT_FALSE(energy_role.calculate_force_derivatives);
+    const hamilt::FiniteFieldLCAODirectionRole positive
+        = hamilt::finite_field_lcao_direction_role(0.25);
+    EXPECT_TRUE(positive.couple_field);
 }

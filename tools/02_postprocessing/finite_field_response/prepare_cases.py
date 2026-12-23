@@ -25,6 +25,11 @@ def set_keyword(text: str, keyword: str, value: object) -> str:
     return f"{text}{keyword:<27}{value}\n"
 
 
+def remove_keyword(text: str, keyword: str) -> str:
+    pattern = re.compile(rf"^\s*{re.escape(keyword)}\s+.*(?:\n|$)", re.MULTILINE)
+    return pattern.sub("", text)
+
+
 def get_keyword(text: str, keyword: str, default: str = "") -> str:
     pattern = re.compile(rf"^\s*{re.escape(keyword)}\s+([^#\s]+)", re.MULTILINE)
     match = pattern.search(text)
@@ -82,6 +87,7 @@ def write_case(
     }
     if extra_settings:
         settings.update(extra_settings)
+    text = remove_keyword(text, "finite_field_nberrycyc")
     for keyword, value in settings.items():
         text = set_keyword(text, keyword, value)
     (destination / "INPUT").write_text(text)

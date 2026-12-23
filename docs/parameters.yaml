@@ -893,7 +893,7 @@ parameters:
       * 0: more than one k-point is used and the ABACUS is slower compared to the gamma only algorithm.
       * 1: ABACUS uses gamma only, the algorithm is faster and you don't need to specify the k-points file.
 
-      Note: If gamma_only is set to 1, the KPT file will be overwritten. So make sure to turn off gamma_only for multi-k calculations.
+      Note: If gamma_only is set to 1, the KPT file will be overwritten. So make sure to turn off gamma_only for multi-k calculations. For LCAO finite_field calculations, gamma_only=1 uses the real Gamma-only path and gamma_only=0 uses the complex Gamma path.
     default_value: "0"
     unit: ""
     availability: basis_type==lcao
@@ -4279,14 +4279,6 @@ parameters:
     default_value: "0.0"
     unit: Ry atomic unit
     availability: "basis_type in [pw, lcao] and finite_field==true"
-  - name: finite_field_nberrycyc
-    category: Periodic finite electric field
-    type: Integer
-    description: |
-      Number of frozen finite-field Hamiltonian wavefunction cycles per outer charge-density iteration, corresponding to Quantum ESPRESSO nberrycyc.
-    default_value: "1"
-    unit: ""
-    availability: "basis_type in [pw, lcao] and finite_field==true"
   - name: finite_field_branch_io
     category: Periodic finite electric field
     type: String
@@ -4324,8 +4316,8 @@ parameters:
     category: Periodic finite electric field
     type: String
     description: |
-      Directory used to persist and reuse LCAO generalized-overlap AO links and their force derivatives across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.
-    default_value: ""
+      Directory used to persist and reuse LCAO generalized-overlap AO links across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.
+    default_value: "\"\""
     unit: ""
     availability: "basis_type in [pw, lcao] and finite_field==true and basis_type==lcao"
   - name: gate_flag

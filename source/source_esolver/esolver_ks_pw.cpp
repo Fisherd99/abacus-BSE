@@ -249,11 +249,10 @@ void ESolver_KS_PW<T, Device>::setup_finite_field(const UnitCell& ucell)
         ModuleBase::WARNING_QUIT("ESolver_KS_PW::setup_finite_field",
                                  "finite_field cannot be combined with slab or gate fields");
     }
-    if (this->inp_->finite_field_dir < 1 || this->inp_->finite_field_dir > 3
-        || this->inp_->finite_field_nberrycyc < 1)
+    if (this->inp_->finite_field_dir < 1 || this->inp_->finite_field_dir > 3)
     {
         ModuleBase::WARNING_QUIT("ESolver_KS_PW::setup_finite_field",
-                                 "finite-field direction or cycle count is invalid");
+                                 "finite-field direction is invalid");
     }
     if (this->kv.nmp[0] <= 0 || this->kv.nmp[1] <= 0 || this->kv.nmp[2] <= 0
         || this->kv.get_nks() != this->kv.nmp[0] * this->kv.nmp[1] * this->kv.nmp[2])
@@ -279,7 +278,6 @@ void ESolver_KS_PW<T, Device>::setup_finite_field(const UnitCell& ucell)
     hamilt::FiniteFieldPWConfig config;
     config.cartesian_axis = this->inp_->finite_field_dir;
     config.amplitude = this->inp_->finite_field_amp;
-    config.berry_cycles = this->inp_->finite_field_nberrycyc;
     config.mesh = {{this->kv.nmp[0], this->kv.nmp[1], this->kv.nmp[2]}};
     config.occupied_bands = occupied_bands;
     config.cell_volume_bohr3 = std::abs(ucell.omega);
@@ -398,29 +396,22 @@ void ESolver_KS_PW<T, Device>::hamilt2rho_single(UnitCell& ucell, const int iste
                                                      this->inp_->nb2d,
                                                      this->inp_->use_k_continuity);
 
-        const int berry_cycles = this->finite_field ? this->finite_field->berry_cycles() : 1;
-        for (int berry_cycle = 0; berry_cycle < berry_cycles; ++berry_cycle)
+        if (this->finite_field)
         {
-            if (this->finite_field)
-            {
-                GlobalV::ofs_running << " Finite-field Berry cycle "
-                                     << berry_cycle + 1 << "/" << berry_cycles << std::endl;
-                this->prepare_finite_field_cycle();
-            }
-            const bool skip_cycle_charge = skip_charge || berry_cycle + 1 < berry_cycles;
-            // The finite-field operator is part of the Hamiltonian chain and is
-            // therefore visible through the current solver adapter.
-            hamilt::HamiltHSOperator<T, Device> op(
-                static_cast<hamilt::Hamilt<T, Device>*>(this->p_hamilt), this->pw_wfc);
-            hsolver_pw_obj.solve(op,
-                                 *this->stp.template get_psi_t<T, Device>(),
-                                 this->pelec,
-                                 this->pelec->ekb.c,
-                                 GlobalV::RANK_IN_POOL,
-                                 GlobalV::NPROC_IN_POOL,
-                                 GlobalV::ofs_running,
-                                 skip_cycle_charge);
+            this->prepare_finite_field_cycle();
         }
+        // The finite-field operator is part of the Hamiltonian chain and is
+        // therefore visible through the current solver adapter.
+        hamilt::HamiltHSOperator<T, Device> op(
+            static_cast<hamilt::Hamilt<T, Device>*>(this->p_hamilt), this->pw_wfc);
+        hsolver_pw_obj.solve(op,
+                             *this->stp.template get_psi_t<T, Device>(),
+                             this->pelec,
+                             this->pelec->ekb.c,
+                             GlobalV::RANK_IN_POOL,
+                             GlobalV::NPROC_IN_POOL,
+                             GlobalV::ofs_running,
+                             skip_charge);
     }
 
     // symmetrize the charge density

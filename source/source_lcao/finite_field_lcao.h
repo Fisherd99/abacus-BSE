@@ -2,7 +2,6 @@
 #define FINITE_FIELD_LCAO_H
 
 #include <array>
-#include <complex>
 #include <iosfwd>
 #include <memory>
 #include <string>
@@ -29,7 +28,6 @@ struct FiniteFieldLCAOConfig
 {
     int cartesian_axis = 0;
     double amplitude = 0.0;
-    int berry_cycles = 1;
     std::array<int, 3> mesh{{0, 0, 0}};
     int occupied_bands = 0;
     double cell_volume_bohr3 = 0.0;
@@ -45,29 +43,26 @@ struct FiniteFieldLCAOConfig
 
 struct FiniteFieldLCAODirectionRole
 {
-    bool report_polarization = true;
     bool couple_field = false;
-    bool calculate_force_derivatives = false;
 };
 
 inline FiniteFieldLCAODirectionRole finite_field_lcao_direction_role(
-    const double cartesian_projection, const bool calculate_forces)
+    const double cartesian_projection)
 {
     FiniteFieldLCAODirectionRole role;
     role.couple_field = cartesian_projection != 0.0;
-    role.calculate_force_derivatives = role.couple_field && calculate_forces;
     return role;
 }
 
-/** Finite-field controller for insulating complex LCAO runs.
+/** Finite-field controller for insulating real gamma-only and complex LCAO runs.
  * Berry AO links, wavefunctions, dual states, and injected Hamiltonians retain
  * the normal two-dimensional block-cyclic distribution.  Only occupied-space
  * link matrices are replicated for their small dense inversion. */
+template <typename TK>
 class FiniteFieldLCAOController
 {
   public:
-    using Wavefunctions
-        = psi::Psi<std::complex<double>, base_device::DEVICE_CPU>;
+    using Wavefunctions = psi::Psi<TK, base_device::DEVICE_CPU>;
 
     FiniteFieldLCAOController();
     ~FiniteFieldLCAOController();
@@ -80,7 +75,7 @@ class FiniteFieldLCAOController
                    const LCAO_Orbitals& orbitals,
                    const RadialCollection& radial_orbitals,
                    const Parallel_Orbitals& parallel_orbitals,
-                   HamiltLCAO<std::complex<double>, double>& hamiltonian,
+                   HamiltLCAO<TK, double>& hamiltonian,
                    const FiniteFieldLCAOConfig& config,
                    std::ostream& log);
     void prepare_cycle(const Wavefunctions& wavefunctions);
@@ -90,7 +85,6 @@ class FiniteFieldLCAOController
     void add_force(const Wavefunctions& wavefunctions,
                    ModuleBase::matrix& force,
                    std::ostream& log);
-    int berry_cycles() const;
     bool needs_bootstrap() const;
 
   private:

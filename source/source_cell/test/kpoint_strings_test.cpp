@@ -50,6 +50,21 @@ TEST(KPointStringsTest, BuildsPeriodicStringsAlongZ)
     EXPECT_EQ(strings.indices[5], (std::vector<int>{5, 11, 5}));
 }
 
+TEST(KPointStringsTest, BuildsSingleGammaStringForAllDirections)
+{
+    const std::array<int, 3> mesh = {{1, 1, 1}};
+    for (int direction = 1; direction <= 3; ++direction)
+    {
+        const KPointStrings strings
+            = ModuleCell::build_periodic_kpoint_strings(mesh, direction, 1);
+
+        EXPECT_EQ(strings.direction, direction);
+        EXPECT_EQ(strings.points_per_string, 2);
+        ASSERT_EQ(strings.indices.size(), 1);
+        EXPECT_EQ(strings.indices[0], (std::vector<int>{0, 0}));
+    }
+}
+
 TEST(KPointStringsTest, AppendsSpinDownStrings)
 {
     const std::array<int, 3> mesh = {{2, 3, 2}};

@@ -14,8 +14,7 @@ namespace
 
 using Complex = std::complex<double>;
 
-hamilt::FiniteFieldLinkCacheHeader make_metadata(const std::string& kind,
-                                                 const bool calculate_forces)
+hamilt::FiniteFieldLinkCacheHeader make_metadata(const std::string& kind)
 {
     hamilt::FiniteFieldLinkCacheHeader header;
     header.kind = kind;
@@ -33,7 +32,6 @@ hamilt::FiniteFieldLinkCacheHeader make_metadata(const std::string& kind,
     header.dim1 = 2;
     header.communicator_size = 4;
     header.nat = 2;
-    header.calculate_forces = calculate_forces;
     header.overlap_backend = "rayleigh_expansion";
     header.rayleigh_lmax = 6;
     header.geometry_hash = "0123456789abcdef";
@@ -45,7 +43,7 @@ hamilt::FiniteFieldLinkCacheHeader make_metadata(const std::string& kind,
 
 hamilt::FiniteFieldLinkRankHeader make_rank(
     const hamilt::FiniteFieldLinkCacheHeader& metadata, const int rank_index,
-    const int entry_count, const std::string& local_layout_hash)
+    const std::string& local_layout_hash)
 {
     hamilt::FiniteFieldLinkRankHeader header;
     header.kind = metadata.kind;
@@ -57,7 +55,6 @@ hamilt::FiniteFieldLinkRankHeader make_rank(
     header.col_size = 8;
     header.global_rows = metadata.global_rows;
     header.global_columns = metadata.global_columns;
-    header.entry_count = entry_count;
     header.local_layout_hash = local_layout_hash;
     header.key_hash = hamilt::finite_field_link_metadata_key_hash(metadata);
     return header;
@@ -106,7 +103,7 @@ TEST(FiniteFieldStableHash, ProducesDeterministicDistinctValues)
 TEST(FiniteFieldLinkCacheMetadata, FormatsParsesAndMatches)
 {
     const hamilt::FiniteFieldLinkCacheHeader expected
-        = make_metadata("links", false);
+        = make_metadata("links");
     const std::string text
         = hamilt::format_finite_field_link_metadata(expected);
     hamilt::FiniteFieldLinkCacheHeader parsed;
@@ -136,9 +133,9 @@ TEST(FiniteFieldLinkCacheMetadata, FormatsParsesAndMatches)
 TEST(FiniteFieldLinkRankHeader, ValidatesKeyHash)
 {
     const hamilt::FiniteFieldLinkCacheHeader metadata
-        = make_metadata("links", false);
+        = make_metadata("links");
     const hamilt::FiniteFieldLinkRankHeader expected
-        = make_rank(metadata, 1, 0, "layout_a");
+        = make_rank(metadata, 1, "layout_a");
     const std::string text
         = hamilt::format_finite_field_link_rank_header(expected);
     hamilt::FiniteFieldLinkRankHeader parsed;
@@ -162,10 +159,10 @@ TEST(FiniteFieldLinkCacheIo, WritesReadsAndRejectsCorruption)
         << error;
 
     hamilt::FiniteFieldLinkCacheHeader metadata
-        = make_metadata("links", false);
+        = make_metadata("links");
     metadata.nks = 2;
     hamilt::FiniteFieldLinkRankHeader rank
-        = make_rank(metadata, 0, 0, "layout_a");
+        = make_rank(metadata, 0, "layout_a");
     rank.local_size = 4;
     std::vector<std::vector<Complex>> matrices(
         2, std::vector<Complex>(4, Complex(0.0, 0.0)));
@@ -220,70 +217,6 @@ TEST(FiniteFieldLinkCacheIo, WritesReadsAndRejectsCorruption)
     std::remove(directory.c_str());
 }
 
-TEST(FiniteFieldLinkCacheIo, WritesReadsAndValidatesGradients)
-{
-    const std::string directory = test_directory("gradients");
-    std::string error;
-    ASSERT_TRUE(hamilt::ensure_finite_field_cache_directory(directory, error))
-        << error;
-
-    hamilt::FiniteFieldLinkCacheHeader metadata
-        = make_metadata("gradients", true);
-    metadata.nks = 2;
-    metadata.global_rows = 2;
-    metadata.global_columns = 2;
-    const hamilt::FiniteFieldLinkRankHeader rank
-        = make_rank(metadata, 0, 2, "layout_a");
-    std::vector<hamilt::FiniteFieldDerivativeEntry> entries(2);
-    entries[0].index = 1;
-    entries[0].matrices.assign(
-        2, std::vector<Complex>(4, Complex(1.0, 2.0)));
-    entries[1].index = 4;
-    entries[1].matrices.assign(
-        2, std::vector<Complex>(4, Complex(-1.0, 0.5)));
-    entries[1].matrices[1][3] = Complex(9.0, -3.0);
-
-    const std::string metadata_path = directory + "/gradients.meta";
-    const std::string rank_path = directory + "/gradients_rank_0.bin";
-    ASSERT_TRUE(hamilt::write_finite_field_link_metadata(
-        metadata_path, metadata, error))
-        << error;
-    ASSERT_TRUE(hamilt::write_finite_field_link_gradients(
-        rank_path, rank, entries, error))
-        << error;
-
-    std::vector<hamilt::FiniteFieldDerivativeEntry> read_entries;
-    ASSERT_TRUE(hamilt::read_finite_field_link_gradients(
-        rank_path, rank, read_entries, error))
-        << error;
-    ASSERT_EQ(read_entries.size(), entries.size());
-    for (std::size_t entry_index = 0; entry_index < entries.size();
-         ++entry_index)
-    {
-        EXPECT_EQ(read_entries[entry_index].index, entries[entry_index].index);
-        EXPECT_EQ(read_entries[entry_index].matrices,
-                  entries[entry_index].matrices);
-    }
-
-    std::vector<hamilt::FiniteFieldDerivativeEntry> unordered(2);
-    unordered[0].index = 4;
-    unordered[0].matrices = entries[0].matrices;
-    unordered[1].index = 1;
-    unordered[1].matrices = entries[0].matrices;
-    EXPECT_FALSE(hamilt::write_finite_field_link_gradients(
-        directory + "/invalid.bin", rank, unordered, error));
-
-    hamilt::FiniteFieldLinkRankHeader wrong_key = rank;
-    wrong_key.key_hash = "0000000000000000";
-    EXPECT_FALSE(hamilt::read_finite_field_link_gradients(
-        rank_path, wrong_key, read_entries, error));
-
-    remove_file(rank_path);
-    remove_file(directory + "/invalid.bin");
-    remove_file(metadata_path);
-    std::remove(directory.c_str());
-}
-
 TEST(FiniteFieldLinkCacheIo, AtomicWritesIgnoreLegacyTemporaryCollision)
 {
     const std::string directory = test_directory("atomic");
@@ -292,7 +225,7 @@ TEST(FiniteFieldLinkCacheIo, AtomicWritesIgnoreLegacyTemporaryCollision)
         << error;
 
     const hamilt::FiniteFieldLinkCacheHeader metadata
-        = make_metadata("links", false);
+        = make_metadata("links");
     const std::string metadata_path = directory + "/links.meta";
     const std::string legacy_temporary_path = metadata_path + ".tmp";
     ASSERT_EQ(ModuleBase::make_directory(legacy_temporary_path), 0);

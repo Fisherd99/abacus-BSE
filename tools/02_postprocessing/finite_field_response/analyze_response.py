@@ -26,7 +26,7 @@ POLARIZATION = re.compile(
     rf"Finite-field(?: LCAO)? polarization_e_per_bohr2 electronic=.*? total="
     rf"({FLOAT})\s+({FLOAT})\s+({FLOAT})"
 )
-WALL_TIME = re.compile(rf"^\s*total\s+({FLOAT})\s+", re.MULTILINE)
+WALL_TIME = re.compile(rf"^\s*total\s+({FLOAT})\s+\S+\s+\S+\s+\S+\s*$", re.MULTILINE)
 INPUT_VALUE = re.compile(r"^\s*({key})\s+([^#\s]+)", re.MULTILINE)
 
 

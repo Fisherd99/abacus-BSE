@@ -795,7 +795,7 @@ This setting takes effect only when the selected exchange-correlation functional
 * 0: more than one k-point is used and the ABACUS is slower compared to the gamma only algorithm.
 * 1: ABACUS uses gamma only, the algorithm is faster and you don't need to specify the k-points file.
 
-Note: If gamma_only is set to 1, the KPT file will be overwritten. So make sure to turn off gamma_only for multi-k calculations.)";
+Note: If gamma_only is set to 1, the KPT file will be overwritten. So make sure to turn off gamma_only for multi-k calculations. For LCAO finite_field calculations, gamma_only=1 uses the real Gamma-only path and gamma_only=0 uses the complex Gamma path.)";
         item.default_value = "0";
         item.unit = "";
         item.set_availability("basis_type==lcao");

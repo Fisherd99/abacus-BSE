@@ -6,6 +6,7 @@ AddTest(
 
 AddTest(
   TARGET MODULE_HAMILT_finite_field_matrix_test
+  LIBS parameter base device
   SOURCES finite_field_matrix_test.cpp
     ../module_finite_field/finite_field_matrix.cpp
 )

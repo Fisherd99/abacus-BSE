@@ -17,6 +17,7 @@
 
 namespace hamilt
 {
+template <typename TK>
 class FiniteFieldLCAOController;
 }
 
@@ -64,7 +65,7 @@ class ESolver_KS_LCAO : public ESolver_KS
     //! Electronic wave functions (moved from base class)
     psi::Psi<TK>* psi = nullptr;
 
-    std::unique_ptr<hamilt::FiniteFieldLCAOController> finite_field;
+    std::unique_ptr<hamilt::FiniteFieldLCAOController<TK>> finite_field;
 
     //! Store information about Adjacent Atoms 
     Record_adj RA;

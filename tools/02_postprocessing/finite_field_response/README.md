@@ -92,10 +92,11 @@ their own atomic initial density.
 For LCAO calculations, `prepare_cases.py` sets
 `finite_field_lcao_link_dir` to a shared directory (`OUTPUT/ao-links` by
 default, or `--link-dir PATH`).  ABACUS caches each direction's generalized
-overlap AO links, and separately the center derivatives needed for forces, on
-disk in per-lattice-direction subdirectories (`direction_1`, `direction_2`,
-`direction_3`).  The `zero` SCF and all field cases then reuse the same links
-instead of rebuilding them; separate field calculations with the same
+overlap AO links on disk in per-lattice-direction subdirectories (`direction_1`,
+`direction_2`, `direction_3`).  Force center derivatives are not cached; they
+are generated and contracted atom by atom during force evaluation.  The
+`zero` SCF and all field cases then reuse the same links instead of rebuilding
+them; separate field calculations with the same
 geometry, k mesh, basis, overlap backend, `rayleigh_lmax`, and parallel layout
 can point at the same directory.  Cache entries are validated against
 geometry, k points, orbital data, lattice direction, and matrix layout;

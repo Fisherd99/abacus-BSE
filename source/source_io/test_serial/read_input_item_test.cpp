@@ -1112,6 +1112,15 @@ TEST_F(InputTest, Item_test)
         output = testing::internal::GetCapturedStdout();
         EXPECT_THAT(output, testing::HasSubstr("NOTICE"));
 
+        param.input.nspin = 1;
+        param.input.finite_field = true;
+        param.input.gamma_only = true;
+        it->second.reset_value(it->second, param);
+        EXPECT_TRUE(param.input.gamma_only);
+        std::remove(filename.c_str());
+        param.input.gamma_only = false;
+        param.input.finite_field = false;
+
     }
     { // out_mat_r
         auto it = find_label("out_mat_r", readinput.input_lists);
@@ -1479,17 +1488,6 @@ TEST_F(InputTest, Item_test2)
         it->second.read_value(it->second, param);
         EXPECT_DOUBLE_EQ(param.input.finite_field_amp, 0.001);
     }
-    { // finite_field_nberrycyc
-        auto it = find_label("finite_field_nberrycyc", readinput.input_lists);
-        ASSERT_NE(it, readinput.input_lists.end());
-        param.input.finite_field = true;
-        param.input.finite_field_nberrycyc = 0;
-        testing::internal::CaptureStdout();
-        EXPECT_EXIT(it->second.check_value(it->second, param), ::testing::ExitedWithCode(1), "");
-        output = testing::internal::GetCapturedStdout();
-        EXPECT_THAT(output, testing::HasSubstr("finite_field_nberrycyc"));
-        param.input.finite_field_nberrycyc = 2;
-    }
     { // finite_field_branch_io
         auto it = find_label("finite_field_branch_io", readinput.input_lists);
         ASSERT_NE(it, readinput.input_lists.end());
@@ -1549,6 +1547,9 @@ TEST_F(InputTest, Item_test2)
         it->second.str_values = {"../ao-links"};
         it->second.read_value(it->second, param);
         EXPECT_EQ(param.input.finite_field_lcao_link_dir, "../ao-links");
+        it->second.str_values.clear();
+        it->second.read_value(it->second, param);
+        EXPECT_EQ(param.input.finite_field_lcao_link_dir, "");
     }
     { // vdw_s6
         auto it = find_label("vdw_s6", readinput.input_lists);

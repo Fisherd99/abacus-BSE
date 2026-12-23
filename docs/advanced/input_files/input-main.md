@@ -610,7 +610,6 @@
     - [finite\_field](#finite_field)
     - [finite\_field\_dir](#finite_field_dir)
     - [finite\_field\_amp](#finite_field_amp)
-    - [finite\_field\_nberrycyc](#finite_field_nberrycyc)
     - [finite\_field\_branch\_io](#finite_field_branch_io)
     - [finite\_field\_lcao\_overlap](#finite_field_lcao_overlap)
     - [finite\_field\_lcao\_lmax](#finite_field_lcao_lmax)
@@ -1523,7 +1522,7 @@
   - 0: more than one k-point is used and the ABACUS is slower compared to the gamma only algorithm.
   - 1: ABACUS uses gamma only, the algorithm is faster and you don't need to specify the k-points file.
 
-  Note: If gamma_only is set to 1, the KPT file will be overwritten. So make sure to turn off gamma_only for multi-k calculations.
+  Note: If gamma_only is set to 1, the KPT file will be overwritten. So make sure to turn off gamma_only for multi-k calculations. For LCAO finite_field calculations, gamma_only=1 uses the real Gamma-only path and gamma_only=0 uses the complex Gamma path.
 - **Default**: 0
 
 ### scf_nmax
@@ -5377,7 +5376,7 @@
 - **Availability**: *[`basis_type`](#basis_type) in [pw, lcao]*
 - **Description**: Enables a homogeneous electric field in a periodic insulating solid using the Berry-phase finite-field Hamiltonian.
 
-  > Note: This is distinct from efield_flag, which adds a saw-like slab potential. cal_stress is supported only when finite_field_amp is zero; nonzero-field stress is not implemented.
+  > Note: This is distinct from efield_flag, which adds a saw-like slab potential. cal_stress is supported only when finite_field_amp is zero; nonzero-field stress is not implemented. For LCAO calculations, gamma_only=1 uses the real Gamma-only path and gamma_only=0 uses the complex Gamma path; both are supported.
 - **Default**: False
 
 ### finite_field_dir
@@ -5396,13 +5395,6 @@
 - **Description**: Amplitude of the periodic homogeneous electric field, using the same Rydberg atomic units as Quantum ESPRESSO lelfield.
 - **Default**: 0.0
 - **Unit**: Ry atomic unit
-
-### finite_field_nberrycyc
-
-- **Type**: Integer
-- **Availability**: *[`basis_type`](#basis_type) in [pw, lcao] and [`finite_field`](#finite_field)==true*
-- **Description**: Number of frozen finite-field Hamiltonian wavefunction cycles per outer charge-density iteration, corresponding to Quantum ESPRESSO nberrycyc.
-- **Default**: 1
 
 ### finite_field_branch_io
 
@@ -5438,7 +5430,7 @@
 
 - **Type**: String
 - **Availability**: *[`basis_type`](#basis_type) in [pw, lcao] and [`finite_field`](#finite_field)==true and [`basis_type`](#basis_type)==lcao*
-- **Description**: Directory used to persist and reuse LCAO generalized-overlap AO links and their force derivatives across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.
+- **Description**: Directory used to persist and reuse LCAO generalized-overlap AO links across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.
 - **Default**: ""
 
 [back to top](#full-list-of-input-keywords)

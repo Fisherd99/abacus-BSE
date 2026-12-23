@@ -564,7 +564,6 @@ struct Input_para
     bool finite_field = false;          ///< periodic homogeneous finite electric field
     int finite_field_dir = 3;           ///< Cartesian x, y, or z direction
     double finite_field_amp = 0.0;      ///< field amplitude in Ry atomic units
-    int finite_field_nberrycyc = 1;     ///< frozen-field wavefunction cycles per density iteration
     std::string finite_field_branch_io = "none"; ///< polarization branch-state I/O mode
     std::string finite_field_lcao_overlap = "rayleigh_expansion"; ///< LCAO link derivative backend
     int finite_field_lcao_lmax = 6; ///< Rayleigh cutoff for rayleigh_expansion

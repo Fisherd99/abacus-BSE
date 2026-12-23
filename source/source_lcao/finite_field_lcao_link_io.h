@@ -23,7 +23,6 @@ struct FiniteFieldLinkCacheHeader
     int dim1 = 0;
     int communicator_size = 0;
     int nat = 0;
-    bool calculate_forces = false;
     std::string overlap_backend;
     int rayleigh_lmax = 0;
     std::string geometry_hash;
@@ -43,15 +42,8 @@ struct FiniteFieldLinkRankHeader
     int col_size = 0;
     int global_rows = 0;
     int global_columns = 0;
-    int entry_count = 0;
     std::string local_layout_hash;
     std::string key_hash;
-};
-
-struct FiniteFieldDerivativeEntry
-{
-    int index = 0;
-    std::vector<std::vector<std::complex<double>>> matrices;
 };
 
 class FiniteFieldStableHash
@@ -101,13 +93,6 @@ bool read_finite_field_link_matrices(
     const std::string& path, const FiniteFieldLinkRankHeader& expected,
     std::vector<std::vector<std::complex<double>>>& matrices,
     std::string& error);
-
-bool write_finite_field_link_gradients(
-    const std::string& path, const FiniteFieldLinkRankHeader& header,
-    const std::vector<FiniteFieldDerivativeEntry>& entries, std::string& error);
-bool read_finite_field_link_gradients(
-    const std::string& path, const FiniteFieldLinkRankHeader& expected,
-    std::vector<FiniteFieldDerivativeEntry>& entries, std::string& error);
 
 bool ensure_finite_field_cache_directory(
     const std::string& directory, std::string& error);

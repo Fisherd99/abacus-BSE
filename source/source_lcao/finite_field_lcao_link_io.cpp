@@ -28,7 +28,7 @@ namespace
 const char* const metadata_magic = "ABACUS_FINITE_FIELD_LCAO_LINK_CACHE";
 const char* const rank_magic = "ABACUS_FINITE_FIELD_LCAO_LINK_RANK";
 const char* const header_end = "end_header";
-const int cache_version = 1;
+const int cache_version = 3;
 const unsigned long long fnv_offset = 14695981039346656037ULL;
 const unsigned long long fnv_prime = 1099511628211ULL;
 
@@ -221,8 +221,7 @@ bool read_text_file(const std::string& path, std::string& text, std::string& err
 bool write_rank_header_and_payload(
     const std::string& path, const std::string& header_text,
     const std::vector<std::vector<std::complex<double>>>& matrices,
-    const std::vector<FiniteFieldDerivativeEntry>& entries,
-    const bool gradients, std::string& error)
+    std::string& error)
 {
     const std::string temporary_path = make_temporary_path(path);
     {
@@ -233,41 +232,16 @@ bool write_rank_header_and_payload(
             return false;
         }
         output.write(header_text.data(), static_cast<std::streamsize>(header_text.size()));
-        if (gradients)
+        for (std::size_t matrix_index = 0; matrix_index < matrices.size();
+             ++matrix_index)
         {
-            for (std::size_t entry_index = 0; entry_index < entries.size(); ++entry_index)
+            if (!matrices[matrix_index].empty())
             {
-                const int index = entries[entry_index].index;
-                output.write(reinterpret_cast<const char*>(&index),
-                             static_cast<std::streamsize>(sizeof(index)));
-                for (std::size_t matrix_index = 0;
-                     matrix_index < entries[entry_index].matrices.size(); ++matrix_index)
-                {
-                    const std::vector<std::complex<double>>& matrix
-                        = entries[entry_index].matrices[matrix_index];
-                    if (!matrix.empty())
-                    {
-                        output.write(
-                            reinterpret_cast<const char*>(matrix.data()),
-                            static_cast<std::streamsize>(
-                                matrix.size() * sizeof(std::complex<double>)));
-                    }
-                }
-            }
-        }
-        else
-        {
-            for (std::size_t matrix_index = 0; matrix_index < matrices.size();
-                 ++matrix_index)
-            {
-                if (!matrices[matrix_index].empty())
-                {
-                    output.write(
-                        reinterpret_cast<const char*>(matrices[matrix_index].data()),
-                        static_cast<std::streamsize>(
-                            matrices[matrix_index].size()
-                            * sizeof(std::complex<double>)));
-                }
+                output.write(
+                    reinterpret_cast<const char*>(matrices[matrix_index].data()),
+                    static_cast<std::streamsize>(
+                        matrices[matrix_index].size()
+                        * sizeof(std::complex<double>)));
             }
         }
         output.close();
@@ -394,7 +368,6 @@ std::string format_finite_field_link_metadata(
     output << "dim1 " << header.dim1 << "\n";
     output << "communicator_size " << header.communicator_size << "\n";
     output << "nat " << header.nat << "\n";
-    output << "calculate_forces " << (header.calculate_forces ? 1 : 0) << "\n";
     output << "overlap_backend " << header.overlap_backend << "\n";
     output << "rayleigh_lmax " << header.rayleigh_lmax << "\n";
     output << "geometry_hash " << header.geometry_hash << "\n";
@@ -415,7 +388,6 @@ bool parse_finite_field_link_metadata(
         return false;
     }
     int version = 0;
-    int calculate_forces = 0;
     std::string mesh_text;
     if (!parse_scalar(values, "version", version, error)
         || !parse_scalar(values, "kind", header.kind, error)
@@ -431,7 +403,6 @@ bool parse_finite_field_link_metadata(
         || !parse_scalar(values, "dim1", header.dim1, error)
         || !parse_scalar(values, "communicator_size", header.communicator_size, error)
         || !parse_scalar(values, "nat", header.nat, error)
-        || !parse_scalar(values, "calculate_forces", calculate_forces, error)
         || !parse_string_value(values, "overlap_backend", header.overlap_backend, error)
         || !parse_scalar(values, "rayleigh_lmax", header.rayleigh_lmax, error)
         || !parse_string_value(values, "geometry_hash", header.geometry_hash, error)
@@ -465,14 +436,12 @@ bool parse_finite_field_link_metadata(
         || header.global_columns <= 0 || header.block_size <= 0
         || header.dim0 <= 0 || header.dim1 <= 0
         || header.communicator_size <= 0 || header.nat < 0
-        || (calculate_forces != 0 && calculate_forces != 1)
         || header.rayleigh_lmax < 0 || header.mesh[0] <= 0
         || header.mesh[1] <= 0 || header.mesh[2] <= 0)
     {
         error = "cache metadata contains invalid values";
         return false;
     }
-    header.calculate_forces = calculate_forces != 0;
     return true;
 }
 
@@ -499,8 +468,6 @@ bool finite_field_link_metadata_matches(
         || !require_equal("communicator_size", cached.communicator_size,
                           expected.communicator_size, error)
         || !require_equal("nat", cached.nat, expected.nat, error)
-        || !require_equal("calculate_forces", cached.calculate_forces,
-                          expected.calculate_forces, error)
         || !require_equal("overlap_backend", cached.overlap_backend,
                           expected.overlap_backend, error)
         || !require_equal("rayleigh_lmax", cached.rayleigh_lmax,
@@ -538,7 +505,6 @@ std::string finite_field_link_metadata_key_hash(
     hash.add_int(header.dim1);
     hash.add_int(header.communicator_size);
     hash.add_int(header.nat);
-    hash.add_bool(header.calculate_forces);
     hash.add_string(header.overlap_backend);
     hash.add_int(header.rayleigh_lmax);
     hash.add_string(header.geometry_hash);
@@ -563,7 +529,6 @@ std::string format_finite_field_link_rank_header(
     output << "col_size " << header.col_size << "\n";
     output << "global_rows " << header.global_rows << "\n";
     output << "global_columns " << header.global_columns << "\n";
-    output << "entry_count " << header.entry_count << "\n";
     output << "local_layout_hash " << header.local_layout_hash << "\n";
     output << "key_hash " << header.key_hash << "\n";
     output << header_end << "\n";
@@ -590,7 +555,6 @@ bool parse_finite_field_link_rank_header(
         || !parse_scalar(values, "col_size", header.col_size, error)
         || !parse_scalar(values, "global_rows", header.global_rows, error)
         || !parse_scalar(values, "global_columns", header.global_columns, error)
-        || !parse_scalar(values, "entry_count", header.entry_count, error)
         || !parse_string_value(values, "local_layout_hash",
                                header.local_layout_hash, error)
         || !parse_string_value(values, "key_hash", header.key_hash, error))
@@ -604,8 +568,7 @@ bool parse_finite_field_link_rank_header(
     }
     if (header.matrix_count <= 0 || header.local_size < 0
         || header.row_size < 0 || header.col_size < 0
-        || header.global_rows <= 0 || header.global_columns <= 0
-        || header.entry_count < 0)
+        || header.global_rows <= 0 || header.global_columns <= 0)
     {
         error = "cache data header contains invalid values";
         return false;
@@ -623,8 +586,6 @@ bool parse_finite_field_link_rank_header(
                           expected.global_rows, error)
         || !require_equal("global_columns", header.global_columns,
                           expected.global_columns, error)
-        || !require_equal("entry_count", header.entry_count,
-                          expected.entry_count, error)
         || !require_equal("local_layout_hash", header.local_layout_hash,
                           expected.local_layout_hash, error)
         || !require_equal("key_hash", header.key_hash, expected.key_hash, error))
@@ -674,9 +635,7 @@ bool write_finite_field_link_matrices(
         }
     }
     const std::string header_text = format_finite_field_link_rank_header(header);
-    std::vector<FiniteFieldDerivativeEntry> no_entries;
-    return write_rank_header_and_payload(
-        path, header_text, matrices, no_entries, false, error);
+    return write_rank_header_and_payload(path, header_text, matrices, error);
 }
 
 bool read_finite_field_link_matrices(
@@ -707,106 +666,6 @@ bool read_finite_field_link_matrices(
     if (input.peek() != std::char_traits<char>::eof())
     {
         error = "cache data contains unexpected trailing bytes";
-        return false;
-    }
-    return true;
-}
-
-bool write_finite_field_link_gradients(
-    const std::string& path, const FiniteFieldLinkRankHeader& header,
-    const std::vector<FiniteFieldDerivativeEntry>& entries, std::string& error)
-{
-    if (header.kind != "gradients"
-        || static_cast<int>(entries.size()) != header.entry_count)
-    {
-        error = "cache gradient entry count does not match header";
-        return false;
-    }
-    const std::size_t matrix_size = static_cast<std::size_t>(header.global_rows)
-                                  * static_cast<std::size_t>(header.global_columns);
-    int previous_index = -1;
-    for (std::size_t entry_index = 0; entry_index < entries.size(); ++entry_index)
-    {
-        if (entries[entry_index].index <= previous_index)
-        {
-            error = "cache gradient indices are not strictly increasing";
-            return false;
-        }
-        previous_index = entries[entry_index].index;
-        if (static_cast<int>(entries[entry_index].matrices.size())
-            != header.matrix_count)
-        {
-            error = "cache gradient matrix count does not match header";
-            return false;
-        }
-        for (std::size_t matrix_index = 0;
-             matrix_index < entries[entry_index].matrices.size(); ++matrix_index)
-        {
-            if (entries[entry_index].matrices[matrix_index].size() != matrix_size)
-            {
-                error = "cache gradient matrix size does not match header";
-                return false;
-            }
-        }
-    }
-    const std::string header_text = format_finite_field_link_rank_header(header);
-    std::vector<std::vector<std::complex<double>>> no_matrices;
-    return write_rank_header_and_payload(
-        path, header_text, no_matrices, entries, true, error);
-}
-
-bool read_finite_field_link_gradients(
-    const std::string& path, const FiniteFieldLinkRankHeader& expected,
-    std::vector<FiniteFieldDerivativeEntry>& entries, std::string& error)
-{
-    std::ifstream input(path.c_str(), std::ios::binary);
-    if (!input)
-    {
-        error = "cannot open cache data for reading: " + path;
-        return false;
-    }
-    FiniteFieldLinkRankHeader header;
-    if (!read_rank_header(input, path, expected, header, error))
-    {
-        return false;
-    }
-    entries.assign(header.entry_count, FiniteFieldDerivativeEntry());
-    const std::size_t matrix_size = static_cast<std::size_t>(header.global_rows)
-                                  * static_cast<std::size_t>(header.global_columns);
-    int previous_index = -1;
-    for (int entry_index = 0; entry_index < header.entry_count; ++entry_index)
-    {
-        int index = 0;
-        input.read(reinterpret_cast<char*>(&index),
-                   static_cast<std::streamsize>(sizeof(index)));
-        if (!input || static_cast<std::size_t>(input.gcount()) != sizeof(index))
-        {
-            error = "cache gradient payload is truncated";
-            return false;
-        }
-        if (index < 0 || index <= previous_index)
-        {
-            error = "cache gradient indices are invalid";
-            return false;
-        }
-        previous_index = index;
-        entries[entry_index].index = index;
-        entries[entry_index].matrices.assign(
-            header.matrix_count, std::vector<std::complex<double>>());
-        for (int matrix_index = 0; matrix_index < header.matrix_count;
-             ++matrix_index)
-        {
-            if (!read_complex_matrix(
-                    input, entries[entry_index].matrices[matrix_index],
-                    matrix_size, error))
-            {
-                return false;
-            }
-        }
-    }
-    if (input.peek() != std::char_traits<char>::eof())
-    {
-        error = "cache gradient data contains unexpected trailing bytes";
         return false;
     }
     return true;

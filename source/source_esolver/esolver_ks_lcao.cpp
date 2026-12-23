@@ -38,23 +38,6 @@
 #include <exception>
 #include <type_traits>
 
-namespace
-{
-template <typename TK>
-void add_lcao_finite_field_force(hamilt::FiniteFieldLCAOController*,
-                                 const psi::Psi<TK>*, ModuleBase::matrix&, std::ostream&)
-{
-}
-
-void add_lcao_finite_field_force(
-    hamilt::FiniteFieldLCAOController* controller,
-    const hamilt::FiniteFieldLCAOController::Wavefunctions* wavefunctions,
-    ModuleBase::matrix& force, std::ostream& log)
-{
-    controller->add_force(*wavefunctions, force, log);
-}
-}
-
 namespace ModuleESolver
 {
 
@@ -282,12 +265,15 @@ void ESolver_KS_LCAO<TK, TR>::setup_finite_field(const UnitCell& ucell)
     const auto& input = *this->inp_;
     if (!input.finite_field) return;
 
-    if (!std::is_same<TK, std::complex<double>>::value
-        || !std::is_same<TR, double>::value
-        || PARAM.globalv.gamma_only_local)
+    const bool real_gamma_path
+        = std::is_same<TK, double>::value && PARAM.globalv.gamma_only_local;
+    const bool complex_path
+        = std::is_same<TK, std::complex<double>>::value
+          && !PARAM.globalv.gamma_only_local;
+    if (!std::is_same<TR, double>::value || (!real_gamma_path && !complex_path))
     {
         ModuleBase::WARNING_QUIT("ESolver_KS_LCAO::setup_finite_field",
-                                 "finite_field LCAO requires the complex multi-k CPU path");
+                                 "finite_field LCAO requires the real gamma_only=1 path or the complex CPU path");
     }
     if (input.calculation != "scf" || (input.cal_stress && input.finite_field_amp != 0.0))
     {
@@ -330,17 +316,16 @@ void ESolver_KS_LCAO<TK, TR>::setup_finite_field(const UnitCell& ucell)
                                  "finite_field LCAO requires an integer number of occupied bands");
     }
     auto* hamiltonian
-        = dynamic_cast<hamilt::HamiltLCAO<std::complex<double>, double>*>(this->p_hamilt);
+        = dynamic_cast<hamilt::HamiltLCAO<TK, double>*>(this->p_hamilt);
     if (hamiltonian == nullptr)
     {
         ModuleBase::WARNING_QUIT("ESolver_KS_LCAO::setup_finite_field",
-                                 "finite_field could not access the complex LCAO Hamiltonian");
+                                 "finite_field could not access the LCAO Hamiltonian");
     }
 
     hamilt::FiniteFieldLCAOConfig config;
     config.cartesian_axis = input.finite_field_dir;
     config.amplitude = input.finite_field_amp;
-    config.berry_cycles = input.finite_field_nberrycyc;
     config.mesh = {{this->kv.nmp[0], this->kv.nmp[1], this->kv.nmp[2]}};
     config.occupied_bands = occupied_bands;
     config.cell_volume_bohr3 = std::abs(ucell.omega);
@@ -355,7 +340,7 @@ void ESolver_KS_LCAO<TK, TR>::setup_finite_field(const UnitCell& ucell)
 
     try
     {
-        this->finite_field.reset(new hamilt::FiniteFieldLCAOController());
+        this->finite_field.reset(new hamilt::FiniteFieldLCAOController<TK>());
         this->finite_field->configure(ucell, this->gd, this->kv, this->orb_,
                                       *this->two_center_bundle_.orb_, this->pv,
                                       *hamiltonian, config, GlobalV::ofs_running);
@@ -405,8 +390,8 @@ void ESolver_KS_LCAO<TK, TR>::cal_force(BaseCell& basecell, ModuleBase::matrix& 
 
     if (this->finite_field)
     {
-        add_lcao_finite_field_force(this->finite_field.get(), this->psi,
-                                    force, GlobalV::ofs_running);
+        this->finite_field->add_force(*this->psi, force,
+                                      GlobalV::ofs_running);
         ModuleIO::print_force(GlobalV::ofs_running, ucell,
                               "TOTAL-FORCE (eV/Angstrom)", force, false);
     }
@@ -630,28 +615,18 @@ void ESolver_KS_LCAO<TK, TR>::hamilt2rho_single(UnitCell& ucell, int istep, int 
                                    ucell.omega,
                                    true);
         }
-        const int berry_cycles = this->finite_field ? this->finite_field->berry_cycles() : 1;
-        for (int berry_cycle = 0; berry_cycle < berry_cycles; ++berry_cycle)
+        if (this->finite_field)
         {
-            if (this->finite_field)
-            {
-                GlobalV::ofs_running << " Finite-field LCAO Berry cycle "
-                                     << berry_cycle + 1 << "/" << berry_cycles
-                                     << std::endl;
-                this->finite_field->prepare_cycle(
-                    *reinterpret_cast<hamilt::FiniteFieldLCAOController::Wavefunctions*>(
-                        this->psi));
-            }
-            const bool skip_cycle_charge = skip_charge || berry_cycle + 1 < berry_cycles;
-            hsolver_lcao_obj.solve(hs,
-                                   this->psi[0],
-                                   this->pelec,
-                                   *this->dmat.dm,
-                                   this->chr,
-                                   this->inp_->nspin,
-                                   ucell.omega,
-                                   skip_cycle_charge);
+            this->finite_field->prepare_cycle(*this->psi);
         }
+        hsolver_lcao_obj.solve(hs,
+                               this->psi[0],
+                               this->pelec,
+                               *this->dmat.dm,
+                               this->chr,
+                               this->inp_->nspin,
+                               ucell.omega,
+                               skip_charge);
     }
     else
     {
@@ -716,10 +691,8 @@ void ESolver_KS_LCAO<TK, TR>::iter_finish(UnitCell& ucell, const int istep, int&
 
     if (this->finite_field)
     {
-        this->pelec->f_en.finite_field = this->finite_field->evaluate(
-            *reinterpret_cast<hamilt::FiniteFieldLCAOController::Wavefunctions*>(
-                this->psi),
-            GlobalV::ofs_running);
+        this->pelec->f_en.finite_field
+            = this->finite_field->evaluate(*this->psi, GlobalV::ofs_running);
     }
 
     // call iter_finish() of ESolver_KS, where band gap is printed,
@@ -793,10 +766,8 @@ void ESolver_KS_LCAO<TK, TR>::after_scf(UnitCell& ucell, const int istep, const 
 
     if (this->finite_field && conv_esolver)
     {
-        this->finite_field->report_polarization(
-            *reinterpret_cast<hamilt::FiniteFieldLCAOController::Wavefunctions*>(
-                this->psi),
-            GlobalV::ofs_running);
+        this->finite_field->report_polarization(*this->psi,
+                                                GlobalV::ofs_running);
     }
 
     //! 2) output of lcao every few ionic steps
