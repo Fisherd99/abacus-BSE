@@ -93,15 +93,19 @@ For LCAO calculations, `prepare_cases.py` sets
 `finite_field_lcao_link_dir` to a shared directory (`OUTPUT/ao-links` by
 default, or `--link-dir PATH`).  ABACUS caches each direction's generalized
 overlap AO links on disk in per-lattice-direction subdirectories (`direction_1`,
-`direction_2`, `direction_3`).  Force center derivatives are not cached; they
-are generated and contracted atom by atom during force evaluation.  The
-`zero` SCF and all field cases then reuse the same links instead of rebuilding
-them; separate field calculations with the same
-geometry, k mesh, basis, overlap backend, `rayleigh_lmax`, and parallel layout
-can point at the same directory.  Cache entries are validated against
-geometry, k points, orbital data, lattice direction, and matrix layout;
-mismatches or missing files fall back to recomputation.  The cache is
-independent of field amplitude and is logged in `running_scf.log`.
+`direction_2`, `direction_3`), each containing `links.meta` (layout-independent
+key) and `links.bin` (per-k global matrices).  Force center derivatives are not
+cached; they are generated and contracted atom by atom during force evaluation.
+The `zero` SCF and all field cases then reuse the same links instead of
+rebuilding them; separate calculations with the same geometry, k mesh, basis,
+overlap backend, and `rayleigh_lmax` can point at the same directory even when
+they use different MPI rank counts, two-dimensional process grids, or matrix
+block sizes (`nb2d`).  Cached matrices are stored in a layout-independent global
+form and distributed with MPI-IO on read; entries are validated against
+geometry, k points, orbital data, lattice direction, overlap backend,
+`rayleigh_lmax`, and stored matrix dimensions.  Mismatches or missing files
+fall back to recomputation.  The cache is independent of field amplitude and is
+logged in `running_scf.log`.
 
 ## 1. Prepare a template
 
@@ -132,9 +136,10 @@ Rayleigh `lmax` for the target system.  A good initial field magnitude is
 the response is stable.
 
 For a full LCAO tensor, use an ABACUS revision that reports all three Cartesian
-components in each line beginning with
-`Finite-field LCAO polarization_e_per_bohr2`.  Older revisions reported only
-the active direction and consequently produced zero transverse components.
+components in the block beginning with
+`Finite-field LCAO polarization_e_per_bohr2` (followed by `electronic=`,
+`total=`, and `E_finite_field=` lines).  Older revisions reported only the
+active direction and consequently produced zero transverse components.
 
 ## 2. Generate cases
 

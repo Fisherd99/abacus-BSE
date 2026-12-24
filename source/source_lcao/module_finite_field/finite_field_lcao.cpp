@@ -1,8 +1,8 @@
 #include "finite_field_lcao.h"
 
 #include "finite_field_lcao_link_io.h"
-#include "hamilt_lcao.h"
-#include "module_finite_field/fr_overlap.h"
+#include "source_lcao/hamilt_lcao.h"
+#include "ao_link_integrals.h"
 #include "source_base/constants.h"
 #include "source_base/global_function.h"
 #include "source_base/global_variable.h"
@@ -179,38 +179,6 @@ void broadcast_branch_state(FiniteFieldBranchState& state)
     }
 #else
     static_cast<void>(state);
-#endif
-}
-
-void broadcast_link_cache_header(FiniteFieldLinkCacheHeader& header)
-{
-#ifdef __MPI
-    Parallel_Common::bcast_string(header.kind);
-    Parallel_Common::bcast_int(header.direction);
-    for (int axis = 0; axis < 3; ++axis)
-    {
-        int mesh_value = header.mesh[axis];
-        Parallel_Common::bcast_int(mesh_value);
-        header.mesh[axis] = mesh_value;
-    }
-    Parallel_Common::bcast_int(header.points_per_string);
-    Parallel_Common::bcast_int(header.nks);
-    Parallel_Common::bcast_int(header.basis_size);
-    Parallel_Common::bcast_int(header.global_rows);
-    Parallel_Common::bcast_int(header.global_columns);
-    Parallel_Common::bcast_int(header.block_size);
-    Parallel_Common::bcast_int(header.dim0);
-    Parallel_Common::bcast_int(header.dim1);
-    Parallel_Common::bcast_int(header.communicator_size);
-    Parallel_Common::bcast_int(header.nat);
-    Parallel_Common::bcast_string(header.overlap_backend);
-    Parallel_Common::bcast_int(header.rayleigh_lmax);
-    Parallel_Common::bcast_string(header.geometry_hash);
-    Parallel_Common::bcast_string(header.kpoints_hash);
-    Parallel_Common::bcast_string(header.strings_hash);
-    Parallel_Common::bcast_string(header.layout_hash);
-#else
-    static_cast<void>(header);
 #endif
 }
 
@@ -452,47 +420,6 @@ std::string finite_field_strings_hash(const ModuleCell::KPointStrings& strings)
     return hash.hex();
 }
 
-std::string finite_field_layout_hash(const Parallel_Orbitals& parallel_orbitals,
-                                     const int communicator_size)
-{
-    FiniteFieldStableHash hash;
-    hash.add_int(parallel_orbitals.get_global_row_size());
-    hash.add_int(parallel_orbitals.get_global_col_size());
-    hash.add_int(parallel_orbitals.get_block_size());
-    hash.add_int(parallel_orbitals.get_dim0());
-    hash.add_int(parallel_orbitals.get_dim1());
-    hash.add_int(communicator_size);
-    return hash.hex();
-}
-
-std::string finite_field_local_layout_hash(
-    const Parallel_Orbitals& parallel_orbitals, const int communicator_rank,
-    const int communicator_size)
-{
-    FiniteFieldStableHash hash;
-    hash.add_int(communicator_rank);
-    hash.add_int(communicator_size);
-    hash.add_long_long(parallel_orbitals.get_local_size());
-    hash.add_int(parallel_orbitals.get_row_size());
-    hash.add_int(parallel_orbitals.get_col_size());
-    hash.add_int(parallel_orbitals.get_global_row_size());
-    hash.add_int(parallel_orbitals.get_global_col_size());
-    hash.add_int(parallel_orbitals.get_block_size());
-    hash.add_int(parallel_orbitals.get_dim0());
-    hash.add_int(parallel_orbitals.get_dim1());
-    for (int local_row = 0; local_row < parallel_orbitals.get_row_size();
-         ++local_row)
-    {
-        hash.add_int(parallel_orbitals.local2global_row(local_row));
-    }
-    for (int local_column = 0;
-         local_column < parallel_orbitals.get_col_size(); ++local_column)
-    {
-        hash.add_int(parallel_orbitals.local2global_col(local_column));
-    }
-    return hash.hex();
-}
-
 std::string join_cache_path(const std::string& directory,
                             const std::string& name)
 {
@@ -502,33 +429,36 @@ std::string join_cache_path(const std::string& directory,
     return directory + "/" + name;
 }
 
-std::string link_cache_metadata_path(const std::string& cache_directory,
-                                     const std::string& kind)
+FiniteFieldLinkLayout make_link_layout(
+    const Parallel_Orbitals& parallel_orbitals)
 {
-    const std::string name = kind + ".meta";
-    return join_cache_path(cache_directory, name);
-}
-
-std::string link_cache_rank_path(const std::string& cache_directory,
-                                 const std::string& kind,
-                                 const int rank_index)
-{
-    const std::string name
-        = kind + "_rank_" + std::to_string(rank_index) + ".bin";
-    return join_cache_path(cache_directory, name);
+    FiniteFieldLinkLayout layout;
+    layout.global_rows = parallel_orbitals.get_global_row_size();
+    layout.global_columns = parallel_orbitals.get_global_col_size();
+    layout.local_rows.resize(parallel_orbitals.get_row_size());
+    for (int local_row = 0; local_row < parallel_orbitals.get_row_size();
+         ++local_row)
+    {
+        layout.local_rows[local_row]
+            = parallel_orbitals.local2global_row(local_row);
+    }
+    layout.local_cols.resize(parallel_orbitals.get_col_size());
+    for (int local_col = 0; local_col < parallel_orbitals.get_col_size();
+         ++local_col)
+    {
+        layout.local_cols[local_col]
+            = parallel_orbitals.local2global_col(local_col);
+    }
+    return layout;
 }
 
 FiniteFieldLinkCacheHeader make_cache_header(
-    const std::string& kind, const int direction,
-    const std::array<int, 3>& mesh, const ModuleCell::KPointStrings& strings,
-    const UnitCell& ucell, const K_Vectors& kpoints,
-    const Parallel_Orbitals& parallel_orbitals, const int communicator_size,
-    const std::string& overlap_backend, const int rayleigh_lmax,
-    const std::string& geometry_hash, const std::string& kpoints_hash,
-    const std::string& strings_hash, const std::string& layout_hash)
+    const int direction, const std::array<int, 3>& mesh,
+    const ModuleCell::KPointStrings& strings, const UnitCell& ucell,
+    const K_Vectors& kpoints, const Parallel_Orbitals& parallel_orbitals,
+    const std::string& overlap_backend, const int rayleigh_lmax)
 {
     FiniteFieldLinkCacheHeader header;
-    header.kind = kind;
     header.direction = direction + 1;
     header.mesh[0] = mesh[0];
     header.mesh[1] = mesh[1];
@@ -538,102 +468,10 @@ FiniteFieldLinkCacheHeader make_cache_header(
     header.basis_size = parallel_orbitals.get_global_row_size();
     header.global_rows = parallel_orbitals.get_global_row_size();
     header.global_columns = parallel_orbitals.get_global_col_size();
-    header.block_size = parallel_orbitals.get_block_size();
-    header.dim0 = parallel_orbitals.get_dim0();
-    header.dim1 = parallel_orbitals.get_dim1();
-    header.communicator_size = communicator_size;
     header.nat = ucell.nat;
     header.overlap_backend = overlap_backend;
     header.rayleigh_lmax = rayleigh_lmax;
-    header.geometry_hash = geometry_hash;
-    header.kpoints_hash = kpoints_hash;
-    header.strings_hash = strings_hash;
-    header.layout_hash = layout_hash;
     return header;
-}
-
-FiniteFieldLinkRankHeader make_rank_header(
-    const std::string& kind, const int direction, const int rank_index,
-    const int matrix_count, const Parallel_Orbitals& parallel_orbitals,
-    const std::string& local_layout_hash, const std::string& key_hash)
-{
-    FiniteFieldLinkRankHeader header;
-    header.kind = kind;
-    header.direction = direction + 1;
-    header.rank_index = rank_index;
-    header.matrix_count = matrix_count;
-    header.local_size = parallel_orbitals.get_local_size();
-    header.row_size = parallel_orbitals.get_row_size();
-    header.col_size = parallel_orbitals.get_col_size();
-    header.global_rows = parallel_orbitals.get_global_row_size();
-    header.global_columns = parallel_orbitals.get_global_col_size();
-    header.local_layout_hash = local_layout_hash;
-    header.key_hash = key_hash;
-    return header;
-}
-
-bool load_link_matrices_cache(
-    const std::string& cache_directory,
-    const FiniteFieldLinkCacheHeader& expected_metadata,
-    const FiniteFieldLinkRankHeader& expected_rank,
-    std::vector<std::vector<Complex>>& matrices, std::string& error)
-{
-    FiniteFieldLinkCacheHeader cached_metadata;
-    const std::string metadata_path
-        = link_cache_metadata_path(cache_directory, "links");
-    if (!read_finite_field_link_metadata(
-            metadata_path, "links", cached_metadata, error))
-    {
-        return false;
-    }
-    if (!finite_field_link_metadata_matches(cached_metadata, expected_metadata,
-                                            error))
-    {
-        return false;
-    }
-    const std::string rank_path = link_cache_rank_path(
-        cache_directory, "links", expected_rank.rank_index);
-    return read_finite_field_link_matrices(rank_path, expected_rank, matrices,
-                                           error);
-}
-
-
-bool store_link_matrices_cache(
-    const std::string& cache_directory,
-    const FiniteFieldLinkCacheHeader& metadata,
-    const FiniteFieldLinkRankHeader& rank_header,
-    const std::vector<std::vector<Complex>>& matrices,
-    const int communicator_rank, const int communicator_size,
-    std::string& error)
-{
-    bool local_success = ensure_finite_field_cache_directory(cache_directory,
-                                                             error);
-    if (local_success)
-    {
-        const std::string rank_path = link_cache_rank_path(
-            cache_directory, "links", rank_header.rank_index);
-        local_success = write_finite_field_link_matrices(
-            rank_path, rank_header, matrices, error);
-    }
-    int ready_count = local_success ? 1 : 0;
-    Parallel_Reduce::reduce_all<int>(ready_count);
-    if (ready_count != communicator_size)
-    {
-        if (error.empty()) error = "link cache data write failed on another rank";
-        return false;
-    }
-    int metadata_ready = 1;
-    if (communicator_rank == 0)
-    {
-        const std::string metadata_path
-            = link_cache_metadata_path(cache_directory, "links");
-        metadata_ready = write_finite_field_link_metadata(
-                            metadata_path, metadata, error)
-                            ? 1
-                            : 0;
-    }
-    Parallel_Reduce::reduce_all<int>(metadata_ready);
-    return metadata_ready == communicator_size;
 }
 
 ModuleBase::Vector3<double> finite_field_direction_delta(
@@ -668,13 +506,7 @@ make_finite_field_overlap_integral(
 {
     std::unique_ptr<FiniteFieldFROverlap<Complex>> integral(
         new FiniteFieldFROverlap<Complex>());
-    if (overlap_backend == "taylor_first_order")
-    {
-        integral->set_first_order_parameters(
-            &ucell, &orbitals, &grid, &parallel_orbitals, delta,
-            compute_derivatives);
-    }
-    else if (overlap_backend == "rayleigh_expansion")
+    if (overlap_backend == "rayleigh_expansion")
     {
         integral->set_two_center_parameters(
             &ucell, &orbitals, &radial_orbitals, &grid, &parallel_orbitals,
@@ -682,16 +514,12 @@ make_finite_field_overlap_integral(
     }
     else
     {
-        const bool analytic_gradient
-            = overlap_backend == "analytic_gradient";
         integral->set_parameters(
             [delta](const ModuleBase::Vector3<double> r) {
                 return std::exp(-ModuleBase::IMAG_UNIT * (delta * r));
             },
-            // The plane-wave phase has an infinite angular expansion. 770
-            // angular points converges semicore-rich links such as Mg.
             &ucell, &orbitals, &grid, &parallel_orbitals, 140, 770,
-            compute_derivatives, analytic_gradient, delta);
+            compute_derivatives, delta);
     }
     return integral;
 }
@@ -717,57 +545,45 @@ void build_links_for_direction(
     data.minus_links.assign(count, std::vector<Complex>());
 
     int communicator_rank = 0;
-    int communicator_size = 1;
 #ifdef __MPI
     MPI_Comm_rank(parallel_orbitals.comm(), &communicator_rank);
-    MPI_Comm_size(parallel_orbitals.comm(), &communicator_size);
 #endif
     const bool cache_enabled = !link_directory.empty();
     std::string cache_directory;
     FiniteFieldLinkCacheHeader expected_links_metadata;
-    FiniteFieldLinkRankHeader expected_links_rank;
+    FiniteFieldLinkLayout cache_layout;
     bool links_hit = false;
     if (cache_enabled)
     {
         const std::string direction_name
             = "direction_" + std::to_string(direction + 1);
         cache_directory = join_cache_path(link_directory, direction_name);
-        const std::string local_layout_hash = finite_field_local_layout_hash(
-            parallel_orbitals, communicator_rank, communicator_size);
+        expected_links_metadata = make_cache_header(
+            direction, mesh, data.strings, ucell, kpoints,
+            parallel_orbitals, overlap_backend, rayleigh_lmax);
+        // Only the I/O root uses the key. Some orbital metadata is root-local.
         if (communicator_rank == 0)
         {
-            const std::string geometry_hash = finite_field_geometry_hash(
+            expected_links_metadata.geometry_hash = finite_field_geometry_hash(
                 ucell, orbitals, radial_orbitals);
-            const std::string kpoints_hash = finite_field_kpoints_hash(kpoints);
-            const std::string strings_hash
-                = finite_field_strings_hash(data.strings);
-            const std::string layout_hash = finite_field_layout_hash(
-                parallel_orbitals, communicator_size);
-            expected_links_metadata = make_cache_header(
-                "links", direction, mesh, data.strings, ucell, kpoints,
-                parallel_orbitals, communicator_size, overlap_backend,
-                rayleigh_lmax, geometry_hash, kpoints_hash, strings_hash,
-                layout_hash);
+            expected_links_metadata.kpoints_hash = finite_field_kpoints_hash(kpoints);
+            expected_links_metadata.strings_hash = finite_field_strings_hash(data.strings);
         }
-        // Some cell metadata is populated only on rank 0, so rank 0 owns the
-        // canonical cache key and broadcasts it to every rank.
-        broadcast_link_cache_header(expected_links_metadata);
-        const std::string links_key_hash
-            = finite_field_link_metadata_key_hash(expected_links_metadata);
-        expected_links_rank = make_rank_header(
-            "links", direction, communicator_rank, count, parallel_orbitals,
-            local_layout_hash, links_key_hash);
+        cache_layout = make_link_layout(parallel_orbitals);
         std::vector<std::vector<Complex>> cached_links;
         std::string load_error;
-        const bool local_links_ready = load_link_matrices_cache(
-            cache_directory, expected_links_metadata, expected_links_rank,
-            cached_links, load_error);
-        int ready_count = local_links_ready ? 1 : 0;
-        Parallel_Reduce::reduce_all<int>(ready_count);
-        links_hit = ready_count == communicator_size;
+#ifdef __MPI
+        links_hit = load_finite_field_link_cache_mpi(
+            parallel_orbitals.comm(), cache_directory, expected_links_metadata,
+            cache_layout, cached_links, load_error);
+#else
+        links_hit = load_finite_field_link_cache_serial(
+            cache_directory, expected_links_metadata, cache_layout, cached_links,
+            load_error);
+#endif
         if (links_hit)
         {
-            data.plus_links = cached_links;
+            data.plus_links.swap(cached_links);
             data.links_cache_status = "hit";
         }
         else
@@ -813,10 +629,16 @@ void build_links_for_direction(
         if (cache_enabled)
         {
             std::string write_error;
-            const bool written = store_link_matrices_cache(
-                cache_directory, expected_links_metadata, expected_links_rank,
-                data.plus_links, communicator_rank, communicator_size,
+#ifdef __MPI
+            const bool written = store_finite_field_link_cache_mpi(
+                parallel_orbitals.comm(), cache_directory,
+                expected_links_metadata, cache_layout, data.plus_links,
                 write_error);
+#else
+            const bool written = store_finite_field_link_cache_serial(
+                cache_directory, expected_links_metadata, cache_layout,
+                data.plus_links, write_error);
+#endif
             data.links_cache_status = written ? "computed"
                                               : "computed_write_failed";
         }
@@ -1147,15 +969,14 @@ void FiniteFieldLCAOController<TK>::configure(
         }
     }
     if (config.branch_io == "read") this->impl->read_branch_state();
-    log << " PERIODIC FINITE FIELD (LCAO stage 1): cartesian_axis="
-        << "xyz"[config.cartesian_axis - 1] << " amplitude="
-        << config.amplitude << " Ry a.u. occupied_bands="
-        << config.occupied_bands << " distributed_Berry=exact_exp(-i*dk*r)"
-        << " overlap_backend="
-        << config.overlap_backend
+    log << " PERIODIC FINITE FIELD (LCAO):\n"
+        << "   cartesian_axis=" << "xyz"[config.cartesian_axis - 1]
+        << " amplitude=" << config.amplitude << " Ry a.u.\n"
+        << "   occupied_bands=" << config.occupied_bands
+        << " distributed_Berry=exact_exp(-i*dk*r)\n"
+        << "   overlap_backend=" << config.overlap_backend
         << " rayleigh_lmax=" << config.rayleigh_lmax
-        << " branch_io=" << config.branch_io
-        << std::endl;
+        << " branch_io=" << config.branch_io << std::endl;
 }
 
 template <typename TK>
@@ -1244,11 +1065,12 @@ void FiniteFieldLCAOController<TK>::report_polarization(
             reported_lattice, this->impl->lattice_unit_vectors, this->impl->ions,
             this->impl->config.cell_volume_bohr3));
     log << std::setprecision(15)
-        << " Finite-field LCAO polarization_e_per_bohr2 electronic="
-        << physical.electronic[0] << " " << physical.electronic[1] << " "
-        << physical.electronic[2] << " total=" << physical.total[0] << " "
-        << physical.total[1] << " " << physical.total[2]
-        << " E_finite_field=" << this->impl->final_enthalpy << " Ry"
+        << " Finite-field LCAO polarization_e_per_bohr2:\n"
+        << "   electronic=" << physical.electronic[0] << " "
+        << physical.electronic[1] << " " << physical.electronic[2] << "\n"
+        << "   total=" << physical.total[0] << " " << physical.total[1]
+        << " " << physical.total[2] << "\n"
+        << "   E_finite_field=" << this->impl->final_enthalpy << " Ry"
         << std::setprecision(6) << std::endl;
     if (this->impl->config.calculate_forces)
     {

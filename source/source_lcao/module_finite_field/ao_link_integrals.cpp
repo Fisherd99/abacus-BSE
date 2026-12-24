@@ -1,5 +1,5 @@
 #ifdef __LCAO
-#include "fr_overlap.h"
+#include "ao_link_integrals.h"
 #include "source_basis/module_ao/orb_read.h"
 #include "source_base/timer.h"
 #include "source_base/tool_title.h"
@@ -56,7 +56,6 @@ void FiniteFieldFROverlap<T>::set_parameters(fr_ptr fr_in,
                                    int radial_grid_num,
                                    int degree,
                                    bool calculate_center_gradients,
-                                   bool analytic_center_gradients,
                                    ModuleBase::Vector3<double> momentum_transfer)
 {
     this->fr = fr_in;
@@ -65,7 +64,6 @@ void FiniteFieldFROverlap<T>::set_parameters(fr_ptr fr_in,
     this->FR_container = new hamilt::HContainer<T>(paraV);
     this->radial_grid_num = radial_grid_num;
     this->calculate_center_gradients = calculate_center_gradients;
-    this->analytic_center_gradients = analytic_center_gradients;
     this->momentum_transfer = momentum_transfer;
     this->Leb_grid = new ModuleBase::Lebedev_laikov_grid(degree);
     this->Leb_grid->generate_grid_points();
@@ -86,7 +84,6 @@ void FiniteFieldFROverlap<T>::set_two_center_parameters(
     this->ptr_orb_ = ptr_orb;
     this->radial_orbitals = radial_orbitals_in;
     this->calculate_center_gradients = calculate_center_gradients;
-    this->analytic_center_gradients = true;
     this->momentum_transfer = momentum_transfer;
     if (radial_table_cutoff <= 0.0)
     {
@@ -143,24 +140,6 @@ void FiniteFieldFROverlap<T>::set_two_center_parameters(
 }
 
 template <typename T>
-void FiniteFieldFROverlap<T>::set_first_order_parameters(
-    const UnitCell* ucell_in, const LCAO_Orbitals* ptr_orb,
-    const Grid_Driver* GridD_in, const Parallel_Orbitals* paraV,
-    const ModuleBase::Vector3<double> momentum_transfer,
-    const bool calculate_center_gradients)
-{
-    this->ucell = ucell_in;
-    this->ptr_orb_ = ptr_orb;
-    this->calculate_center_gradients = calculate_center_gradients;
-    this->analytic_center_gradients = true;
-    this->momentum_transfer = momentum_transfer;
-    this->first_order_integrator.reset(new FirstOrderOverlapIntegrator(
-        *ptr_orb, momentum_transfer, calculate_center_gradients));
-    this->FR_container = new hamilt::HContainer<T>(paraV);
-    this->initialize_FR(GridD_in, paraV);
-}
-
-template <typename T>
 FiniteFieldFROverlap<T>::FiniteFieldFROverlap(
     const FiniteFieldFROverlap<T>& FR_in)
 {
@@ -171,7 +150,6 @@ FiniteFieldFROverlap<T>::FiniteFieldFROverlap(
     this->FR_container = new hamilt::HContainer<T>(*(FR_in.FR_container));
     this->radial_grid_num = FR_in.radial_grid_num;
     this->calculate_center_gradients = false;
-    this->analytic_center_gradients = FR_in.analytic_center_gradients;
     this->momentum_transfer = FR_in.momentum_transfer;
     if (FR_in.Leb_grid)
     {
@@ -186,11 +164,6 @@ FiniteFieldFROverlap<T>::FiniteFieldFROverlap(
         this->two_center_integrator.reset(
             new GeneralizedOverlapIntegrator(source));
     }
-    if (FR_in.first_order_integrator)
-    {
-        this->first_order_integrator.reset(new FirstOrderOverlapIntegrator(
-            *this->ptr_orb_, this->momentum_transfer, false));
-    }
 }
 
 template <typename T>
@@ -204,13 +177,11 @@ FiniteFieldFROverlap<T>::FiniteFieldFROverlap(FiniteFieldFROverlap<T>&& FR_in)
     FR_in.FR_container = nullptr;
     this->radial_grid_num = FR_in.radial_grid_num;
     this->calculate_center_gradients = FR_in.calculate_center_gradients;
-    this->analytic_center_gradients = FR_in.analytic_center_gradients;
     this->momentum_transfer = FR_in.momentum_transfer;
     this->dFR_datom = std::move(FR_in.dFR_datom);
     this->active_gradient_atom = FR_in.active_gradient_atom;
     FR_in.active_gradient_atom = -1;
     this->two_center_integrator = std::move(FR_in.two_center_integrator);
-    this->first_order_integrator = std::move(FR_in.first_order_integrator);
     this->Leb_grid = FR_in.Leb_grid;
     FR_in.Leb_grid = nullptr;
 }
@@ -338,7 +309,7 @@ void FiniteFieldFROverlap<T>::calculate_FR()
             T* data_pointer = tmp.get_pointer(iR);
             std::array<T*, 3> bra_derivative{{nullptr, nullptr, nullptr}};
             std::array<T*, 3> ket_derivative{{nullptr, nullptr, nullptr}};
-            if (this->two_center_integrator || this->first_order_integrator)
+            if (this->two_center_integrator)
             {
                 this->cal_FR_IJR_two_center(iat1, iat2, paraV, dtau,
                                             data_pointer, bra_derivative,
@@ -387,7 +358,7 @@ void FiniteFieldFROverlap<T>::calculate_center_gradient(const int atom)
                 if (iat1 == atom) bra[component] = pointer;
                 if (iat2 == atom) ket[component] = pointer;
             }
-            if (this->two_center_integrator || this->first_order_integrator)
+            if (this->two_center_integrator)
             {
                 this->cal_FR_IJR_two_center(iat1, iat2, paraV, dtau,
                                             pair.get_pointer(iR), bra, ket);
@@ -420,13 +391,10 @@ void FiniteFieldFROverlap<T>::cal_FR_IJR_two_center(
         = this->ucell->get_tau(iat1) * this->ucell->lat0;
     const ModuleBase::Vector3<double> center_ket = center_bra + dtau;
     GeneralizedOverlapIntegrator::GeometryWorkspace geometry;
-    if (this->two_center_integrator)
-    {
-        this->two_center_integrator->prepare_geometry(
-            center_bra, center_ket,
-            std::max(atom1.nwl, atom2.nwl),
-            this->calculate_center_gradients, geometry);
-    }
+    this->two_center_integrator->prepare_geometry(
+        center_bra, center_ket,
+        std::max(atom1.nwl, atom2.nwl),
+        this->calculate_center_gradients, geometry);
 
     int irow = -1;
     for (std::size_t iw1l = 0; iw1l < row_indexes.size(); iw1l += npol)
@@ -451,22 +419,11 @@ void FiniteFieldFROverlap<T>::cal_FR_IJR_two_center(
             std::complex<double> value;
             std::complex<double> grad_bra[3];
             std::complex<double> grad_ket[3];
-            if (this->first_order_integrator)
-            {
-                this->first_order_integrator->calculate(
-                    T1, l1, n1, encoded_m1, T2, l2, n2, encoded_m2,
-                    center_bra, center_ket, &value,
-                    this->calculate_center_gradients ? grad_bra : nullptr,
-                    this->calculate_center_gradients ? grad_ket : nullptr);
-            }
-            else
-            {
-                this->two_center_integrator->calculate(
-                    (*this->radial_orbitals)(T1, l1, n1), m1,
-                    (*this->radial_orbitals)(T2, l2, n2), m2, geometry, &value,
-                    this->calculate_center_gradients ? grad_bra : nullptr,
-                    this->calculate_center_gradients ? grad_ket : nullptr);
-            }
+            this->two_center_integrator->calculate(
+                (*this->radial_orbitals)(T1, l1, n1), m1,
+                (*this->radial_orbitals)(T2, l2, n2), m2, geometry, &value,
+                this->calculate_center_gradients ? grad_bra : nullptr,
+                this->calculate_center_gradients ? grad_ket : nullptr);
             for (int ipol = 0; ipol < npol; ++ipol)
             {
                 const int index = (npol * irow + ipol)
@@ -608,37 +565,13 @@ void FiniteFieldFROverlap<T>::cal_FR_IJR(const int& iat1, const int& iat2, const
             std::vector<double> rly2;
             ModuleBase::Ylm::rl_sph_harm (maxL2, tmp_r_unit.x, tmp_r_unit.y, tmp_r_unit.z, rly2);
             std::vector<double> grad_rly2;
-            std::array<std::map<std::pair<int, int>, double>, 6> shifted_psi2;
-            std::array<std::vector<double>, 6> shifted_rly2;
-            constexpr double derivative_step = 1.0e-4;
-            if (this->calculate_center_gradients && this->analytic_center_gradients)
+            if (this->calculate_center_gradients)
             {
                 grad_rly2.resize(rly2.size() * 3);
                 ModuleBase::Ylm::grad_rl_sph_harm(
                     maxL2, tmp_r_unit.x, tmp_r_unit.y, tmp_r_unit.z,
                     rly2.data(), grad_rly2.data());
             }
-            else if (this->calculate_center_gradients)
-            {
-                for (int component = 0; component < 3; ++component)
-                {
-                    for (int sign_index = 0; sign_index < 2; ++sign_index)
-                    {
-                        ModuleBase::Vector3<double> shifted = tmp_r_coor;
-                        shifted[component] += sign_index == 0
-                                                  ? -derivative_step
-                                                  : derivative_step;
-                        const double radius = shifted.norm();
-                        ModuleBase::Vector3<double> unit;
-                        if (radius > 1.0e-10) unit = shifted / radius;
-                        const int slot = 2 * component + sign_index;
-                        shifted_psi2[slot] = psi_inter(T2, LN_pair2, radius);
-                        ModuleBase::Ylm::rl_sph_harm(
-                            maxL2, unit.x, unit.y, unit.z, shifted_rly2[slot]);
-                    }
-                }
-            }
-
             double weights_angular = Leb_grid->get_weight()[ian];
 
             int irow1 = -1;
@@ -666,46 +599,19 @@ void FiniteFieldFROverlap<T>::cal_FR_IJR(const int& iat1, const int& iat2, const
                     {
                         const Numerical_Orbital_Lm& orbital
                             = ptr_orb_->Phi[T2].PhiLN(L2, N2);
+                        const int lm = L2 * L2 + m2;
+                        const double radial_derivative = Polynomial_Interpolation_Derivative(
+                            orbital.getPsi(), orbital.getNr(), orbital.getRab(0), tmp_r_coor_norm);
                         for (int component = 0; component < 3; ++component)
                         {
-                            const int lm = L2 * L2 + m2;
-                            double orbital_gradient = 0.0;
-                            if (this->analytic_center_gradients)
+                            double angular_derivative = 0.0;
+                            if (tmp_r_coor_norm > 1.0e-10)
                             {
-                                const double radial_derivative
-                                    = Polynomial_Interpolation_Derivative(
-                                        orbital.getPsi(), orbital.getNr(),
-                                        orbital.getRab(0), tmp_r_coor_norm);
-                                double angular_derivative = 0.0;
-                                if (tmp_r_coor_norm > 1.0e-10)
-                                {
-                                    angular_derivative
-                                        = (grad_rly2[3 * lm + component]
-                                           - L2 * rly2[lm] * tmp_r_unit[component])
-                                          / tmp_r_coor_norm;
-                                }
-                                orbital_gradient
-                                    = radial_derivative * rly2[lm]
-                                          * tmp_r_unit[component]
-                                      + psi_value2[std::make_pair(L2, N2)]
-                                          * angular_derivative;
+                                angular_derivative = (grad_rly2[3 * lm + component]
+                                    - L2 * rly2[lm] * tmp_r_unit[component]) / tmp_r_coor_norm;
                             }
-                            else
-                            {
-                                const int minus_slot = 2 * component;
-                                const int plus_slot = minus_slot + 1;
-                                const double orbital_minus
-                                    = shifted_psi2[minus_slot]
-                                          [std::make_pair(L2, N2)]
-                                      * shifted_rly2[minus_slot][lm];
-                                const double orbital_plus
-                                    = shifted_psi2[plus_slot]
-                                          [std::make_pair(L2, N2)]
-                                      * shifted_rly2[plus_slot][lm];
-                                orbital_gradient
-                                    = (orbital_plus - orbital_minus)
-                                      / (2.0 * derivative_step);
-                            }
+                            const double orbital_gradient = radial_derivative * rly2[lm]
+                                * tmp_r_unit[component] + psi_value2[std::make_pair(L2, N2)] * angular_derivative;
                             // d phi(r-R2) / d R2 = -grad_{r-R2} phi.
                             grid_2_derivative[component][count * col_num + icol2]
                                 = -orbital_gradient

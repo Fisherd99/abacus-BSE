@@ -5413,10 +5413,8 @@
 - **Type**: String
 - **Availability**: *[`basis_type`](#basis_type) in [pw, lcao] and [`finite_field`](#finite_field)==true and [`basis_type`](#basis_type)==lcao*
 - **Description**: Selects the LCAO generalized-overlap implementation.
-  - numerical_quadrature: reference 3D quadrature with finite-difference orbital gradients.
-  - analytic_gradient: the same quadrature for link values with analytic radial and solid-harmonic displacement gradients.
+  - numerical_quadrature: reference 3D quadrature with analytic center gradients of the radial interpolant and real spherical harmonics.
   - rayleigh_expansion: Rayleigh/Gaunt two-center reduction with one-dimensional radial tables and analytic center gradients.
-  - taylor_first_order: first-order Taylor expansion evaluated with legacy-compatible Orb11/Orb21 tables as exp(-i*q*R_bra) [S - i*q*D], without Rayleigh radial tables.
 - **Default**: rayleigh_expansion
 
 ### finite_field_lcao_lmax
@@ -5430,7 +5428,7 @@
 
 - **Type**: String
 - **Availability**: *[`basis_type`](#basis_type) in [pw, lcao] and [`finite_field`](#finite_field)==true and [`basis_type`](#basis_type)==lcao*
-- **Description**: Directory used to persist and reuse LCAO generalized-overlap AO links across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.
+- **Description**: Directory used to persist and reuse LCAO generalized-overlap AO links across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, and rayleigh_lmax; stored matrices are layout-independent and can be reused across MPI process grids, rank counts, and matrix block sizes. A mismatch or missing file falls back to recomputation. An empty string disables the cache.
 - **Default**: ""
 
 [back to top](#full-list-of-input-keywords)

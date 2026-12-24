@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "source_lcao/finite_field_lcao.h"
+#include "source_lcao/module_finite_field/finite_field_lcao.h"
 
 TEST(FiniteFieldLCAODirectionRole, IgnoresTransverseDirection)
 {

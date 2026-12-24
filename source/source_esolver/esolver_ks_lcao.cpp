@@ -28,7 +28,7 @@
 #include "source_io/module_ctrl/ctrl_scf_lcao.h" // use ctrl_scf_lcao()
 #include "source_io/module_output/print_info.h"
 #include "source_io/module_output/output_log.h"
-#include "source_lcao/finite_field_lcao.h"
+#include "source_lcao/module_finite_field/finite_field_lcao.h"
 #include "source_lcao/rho_tau_lcao.h" // mohan add 20251024
 #include "source_lcao/module_rt/td_info.h" // TD_info for init_dm config
 #include "source_lcao/lcao_set.h" // mohan add 20251111
@@ -284,7 +284,7 @@ void ESolver_KS_LCAO<TK, TR>::setup_finite_field(const UnitCell& ucell)
         || input.noncolin || input.lspinorb || input.smearing_method != "fixed")
     {
         ModuleBase::WARNING_QUIT("ESolver_KS_LCAO::setup_finite_field",
-                                 "finite_field LCAO stage 1 supports only nonmagnetic insulating Kohn-Sham DFT");
+                                 "finite_field LCAO supports only nonmagnetic insulating Kohn-Sham DFT");
     }
     if (input.kpar != 1 || PARAM.globalv.kpar_lcao != 1)
     {

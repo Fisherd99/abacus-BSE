@@ -1506,24 +1506,21 @@ TEST_F(InputTest, Item_test2)
         auto it = find_label("finite_field_lcao_overlap", readinput.input_lists);
         ASSERT_NE(it, readinput.input_lists.end());
         EXPECT_EQ(param.input.finite_field_lcao_overlap, "rayleigh_expansion");
-        it->second.str_values = {"numerical_quadrature"};
-        it->second.read_value(it->second, param);
-        EXPECT_EQ(param.input.finite_field_lcao_overlap, "numerical_quadrature");
-        it->second.str_values = {"analytic_gradient"};
-        it->second.read_value(it->second, param);
-        EXPECT_EQ(param.input.finite_field_lcao_overlap, "analytic_gradient");
-        it->second.str_values = {"rayleigh_expansion"};
-        it->second.read_value(it->second, param);
-        EXPECT_EQ(param.input.finite_field_lcao_overlap, "rayleigh_expansion");
-        it->second.str_values = {"taylor_first_order"};
-        it->second.read_value(it->second, param);
-        EXPECT_EQ(param.input.finite_field_lcao_overlap, "taylor_first_order");
-        param.input.finite_field_lcao_overlap = "invalid";
-        testing::internal::CaptureStdout();
-        EXPECT_EXIT(it->second.check_value(it->second, param),
-                    ::testing::ExitedWithCode(1), "");
-        output = testing::internal::GetCapturedStdout();
-        EXPECT_THAT(output, testing::HasSubstr("finite_field_lcao_overlap"));
+        for (const std::string backend : {"numerical_quadrature", "rayleigh_expansion"})
+        {
+            it->second.str_values = {backend};
+            it->second.read_value(it->second, param);
+            EXPECT_EQ(param.input.finite_field_lcao_overlap, backend);
+            it->second.check_value(it->second, param);
+        }
+        for (const std::string removed : {"analytic_gradient", "taylor_first_order"})
+        {
+            param.input.finite_field_lcao_overlap = removed;
+            testing::internal::CaptureStdout();
+            EXPECT_EXIT(it->second.check_value(it->second, param), ::testing::ExitedWithCode(1), "");
+            output = testing::internal::GetCapturedStdout();
+            EXPECT_THAT(output, testing::HasSubstr("numerical_quadrature or rayleigh_expansion"));
+        }
         param.input.finite_field_lcao_overlap = "rayleigh_expansion";
     }
     { // finite_field_lcao_lmax

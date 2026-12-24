@@ -189,21 +189,17 @@ void ReadInput::item_model()
         item.category = "Periodic finite electric field";
         item.type = "String";
         item.description = R"(Selects the LCAO generalized-overlap implementation.
-* numerical_quadrature: reference 3D quadrature with finite-difference orbital gradients.
-* analytic_gradient: the same quadrature for link values with analytic radial and solid-harmonic displacement gradients.
-* rayleigh_expansion: Rayleigh/Gaunt two-center reduction with one-dimensional radial tables and analytic center gradients.
-* taylor_first_order: first-order Taylor expansion evaluated with legacy-compatible Orb11/Orb21 tables as exp(-i*q*R_bra) [S - i*q*D], without Rayleigh radial tables.)";
+* numerical_quadrature: reference 3D quadrature with analytic center gradients of the radial interpolant and real spherical harmonics.
+* rayleigh_expansion: Rayleigh/Gaunt two-center reduction with one-dimensional radial tables and analytic center gradients.)";
         item.default_value = "rayleigh_expansion";
         item.set_availability("basis_type in [pw, lcao] and finite_field==true and basis_type==lcao");
         read_sync_string(input.finite_field_lcao_overlap);
         item.check_value = [](const Input_Item&, const Parameter& para) {
             if (para.input.finite_field_lcao_overlap != "numerical_quadrature"
-                && para.input.finite_field_lcao_overlap != "analytic_gradient"
-                && para.input.finite_field_lcao_overlap != "rayleigh_expansion"
-                && para.input.finite_field_lcao_overlap != "taylor_first_order")
+                && para.input.finite_field_lcao_overlap != "rayleigh_expansion")
             {
                 ModuleBase::WARNING_QUIT("ReadInput",
-                    "finite_field_lcao_overlap must be numerical_quadrature, analytic_gradient, rayleigh_expansion, or taylor_first_order");
+                    "finite_field_lcao_overlap must be numerical_quadrature or rayleigh_expansion");
             }
         };
         this->add_item(item);
@@ -232,7 +228,7 @@ void ReadInput::item_model()
         item.annotation = "LCAO AO-link cache directory";
         item.category = "Periodic finite electric field";
         item.type = "String";
-        item.description = R"(Directory used to persist and reuse LCAO generalized-overlap AO links across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, rayleigh_lmax, and parallel matrix layout; a mismatch or missing file falls back to recomputation. An empty string disables the cache.)";
+        item.description = R"(Directory used to persist and reuse LCAO generalized-overlap AO links across finite-field calculations. The cache is keyed by geometry, k points, orbital data, lattice direction, overlap backend, and rayleigh_lmax; stored matrices are layout-independent and can be reused across MPI process grids, rank counts, and matrix block sizes. A mismatch or missing file falls back to recomputation. An empty string disables the cache.)";
         item.default_value = "\"\"";
         item.unit = "";
         item.set_availability("basis_type in [pw, lcao] and finite_field==true and basis_type==lcao");

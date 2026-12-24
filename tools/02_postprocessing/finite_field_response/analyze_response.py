@@ -23,8 +23,10 @@ FLOAT = r"[-+0-9.eE]+"
 FORCE_HEADER = re.compile(r"^\s*#?TOTAL-FORCE \(eV/Angstrom\)#?\s*$", re.MULTILINE)
 FORCE_ROW = re.compile(rf"^\s*(\S+)\s+({FLOAT})\s+({FLOAT})\s+({FLOAT})\s*$")
 POLARIZATION = re.compile(
-    rf"Finite-field(?: LCAO)? polarization_e_per_bohr2 electronic=.*? total="
-    rf"({FLOAT})\s+({FLOAT})\s+({FLOAT})"
+    rf"Finite-field(?: LCAO)? polarization_e_per_bohr2:?\s+"
+    rf"electronic=.*?total=\s*"
+    rf"({FLOAT})\s+({FLOAT})\s+({FLOAT})",
+    re.DOTALL,
 )
 WALL_TIME = re.compile(rf"^\s*total\s+({FLOAT})\s+\S+\s+\S+\s+\S+\s*$", re.MULTILINE)
 INPUT_VALUE = re.compile(r"^\s*({key})\s+([^#\s]+)", re.MULTILINE)

@@ -32,8 +32,10 @@ def write_fake_log(case: Path, polarization: list[float], forces: list[list[floa
     out.mkdir(parents=True, exist_ok=True)
     lines = [
         "#SCF IS CONVERGED#",
-        " Finite-field LCAO polarization_e_per_bohr2 electronic=0 0 0 total="
-        + " ".join(f"{value:.16g}" for value in polarization),
+        " Finite-field LCAO polarization_e_per_bohr2:",
+        "   electronic=0 0 0",
+        "   total=" + " ".join(f"{value:.16g}" for value in polarization),
+        "   E_finite_field=0 Ry",
         "TOTAL-FORCE (eV/Angstrom)",
     ]
     lines.extend(

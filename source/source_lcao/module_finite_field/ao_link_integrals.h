@@ -1,5 +1,5 @@
-#ifndef FINITE_FIELD_FR_OVERLAP_H
-#define FINITE_FIELD_FR_OVERLAP_H
+#ifndef FINITE_FIELD_AO_LINK_INTEGRALS_H
+#define FINITE_FIELD_AO_LINK_INTEGRALS_H
 #ifdef __LCAO
 #include <complex>
 #include <array>
@@ -12,7 +12,6 @@
 #include "source_base/math_lebedev_laikov.h"
 #include "source_basis/module_nao/generalized_overlap_integrator.h"
 #include "source_basis/module_nao/radial_collection.h"
-#include "first_order_overlap_integrator.h"
 
 
 // Keep this type distinct from the legacy global FR_overlap used by Wannier90.
@@ -35,7 +34,6 @@ public:
                         int radial_grid_num = 140,
                         int degree = 110,
                         bool calculate_center_gradients = false,
-                        bool analytic_center_gradients = false,
                         ModuleBase::Vector3<double> momentum_transfer
                             = ModuleBase::Vector3<double>());
 
@@ -50,14 +48,6 @@ public:
         int radial_table_num = 0,
         double radial_table_cutoff = 0.0,
         bool calculate_center_gradients = false);
-
-    void set_first_order_parameters(
-        const UnitCell* ucell_in,
-        const LCAO_Orbitals* ptr_orb,
-        const Grid_Driver* GridD_in,
-        const Parallel_Orbitals* paraV,
-        ModuleBase::Vector3<double> momentum_transfer,
-        bool calculate_center_gradients);
 
     FiniteFieldFROverlap(const FiniteFieldFROverlap<T>& FR_in);
 
@@ -114,11 +104,9 @@ protected:
   const LCAO_Orbitals* ptr_orb_ = nullptr;
   int radial_grid_num = 140;
   bool calculate_center_gradients = false;
-  bool analytic_center_gradients = false;
   ModuleBase::Vector3<double> momentum_transfer;
   const RadialCollection* radial_orbitals = nullptr;
   std::unique_ptr<GeneralizedOverlapIntegrator> two_center_integrator;
-  std::unique_ptr<FirstOrderOverlapIntegrator> first_order_integrator;
   ModuleBase::Lebedev_laikov_grid* Leb_grid = nullptr;
   hamilt::HContainer<T>* FR_container = nullptr;
   std::vector<std::unique_ptr<hamilt::HContainer<T>>> dFR_datom;
